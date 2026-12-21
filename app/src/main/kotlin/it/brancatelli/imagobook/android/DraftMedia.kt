@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.location.LocationManagerCompat
 import java.io.File
+import java.io.InputStream
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,11 +24,13 @@ internal fun Context.draftTemp(suffix: String) = File.createTempFile("post-", su
 // Always work on a private copy. Never edit the original or trust a picker-supplied filename.
 internal fun Context.importMedia(uri: Uri): DraftFile {
     require(uri.scheme == "content")
+    return requireNotNull(contentResolver.openInputStream(uri)).use { copyMedia(it) }
+}
+
+internal fun Context.copyMedia(input: InputStream): DraftFile {
     val file = draftTemp(".media")
     try {
-        requireNotNull(contentResolver.openInputStream(uri)).use { input ->
-            file.outputStream().use { output -> input.copyTo(output) }
-        }
+        file.outputStream().use { output -> input.copyTo(output) }
         return prepareMedia(file)
     } catch (e: Exception) {
         file.delete()

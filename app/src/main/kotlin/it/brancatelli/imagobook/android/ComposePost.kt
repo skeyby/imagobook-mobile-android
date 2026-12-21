@@ -3,9 +3,6 @@ package it.brancatelli.imagobook.android
 import android.os.Build
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -47,7 +44,7 @@ import kotlinx.coroutines.delay
 internal fun ComposePost(state: ComposeState, model: PostComposer) {
     var discard by remember { mutableStateOf(false) }
     fun close() {
-        if (state.busy == DraftWork.SEND) return
+        if (state.busy == DraftWork.SEND || state.busy == DraftWork.CAPTURE) return
         if (state.draft != null && (state.result == null || state.result == Publication.Uncertain)) discard = true
         else model.close()
     }
@@ -77,16 +74,17 @@ internal fun ComposePost(state: ComposeState, model: PostComposer) {
                     DraftFields(draft, state, model)
                 }
             }
+        } else if (draft == null && state.busy != DraftWork.IMPORT) {
+            PostCamera(model, Modifier.weight(1f).fillMaxWidth())
         } else {
             Column(Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth()
                 .verticalScroll(rememberScrollState()).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
                 if (result != null) Receipt(result, state, foreground, model, ::close)
-                else if (state.busy == null) MediaSources(model)
             }
         }
-        if (state.busy != null && state.busy != DraftWork.LOCATION) {
+        if (state.busy != null && state.busy != DraftWork.LOCATION && state.busy != DraftWork.CAPTURE) {
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = LocalContentColor.current)
             val label = when (state.busy) {
                 DraftWork.SEND -> R.string.sending
@@ -121,25 +119,6 @@ internal fun ComposePost(state: ComposeState, model: PostComposer) {
 }
 
 @Composable
-private fun MediaSources(model: PostComposer) {
-    val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> uri?.let(model::select) }
-    val photo = rememberLauncherForActivityResult(TakePicture(), model::finishCapture)
-    val video = rememberLauncherForActivityResult(CaptureVideo(), model::finishCapture)
-    fun launch(action: () -> Unit) {
-        try { action() } catch (_: Exception) { model.unavailable() }
-    }
-    CircleFrame(88.dp) { Icon(painterResource(R.drawable.camera), null) }
-    Button(onClick = { launch { photo.launch(model.beginCapture(false)) } }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.take_photo))
-    }
-    OutlinedButton(onClick = { launch { video.launch(model.beginCapture(true)) } }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.record_video))
-    }
-    OutlinedButton(onClick = { launch { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) } },
-        modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pick_media)) }
-}
-
-@Composable
 private fun ComposerToolbar(state: ComposeState, photo: AsyncImagePainter?, scroll: ScrollState,
                             close: () -> Unit, publish: () -> Unit) {
     val editor = state.draft != null && state.result == null
@@ -153,8 +132,8 @@ private fun ComposerToolbar(state: ComposeState, photo: AsyncImagePainter?, scro
         Row(Modifier.statusBarsPadding().fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             ToolbarAction(R.drawable.post_close, if (editor) R.string.cancel_post else R.string.close_post,
-                state.busy != DraftWork.SEND, close)
-            Text(stringResource(if (state.draft == null) R.string.create_post else R.string.new_post),
+                state.busy != DraftWork.SEND && state.busy != DraftWork.CAPTURE, close)
+            Text(stringResource(if (state.draft == null) R.string.camera_title else R.string.new_post),
                 Modifier.weight(1f).padding(horizontal = 6.dp).semantics { heading() },
                 textAlign = TextAlign.Center, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             if (editor) ToolbarAction(R.drawable.post_send, R.string.publish, state.canPublish, publish)

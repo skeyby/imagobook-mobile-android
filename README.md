@@ -18,6 +18,8 @@ For the shell, follow the [Mac setup guide](docs/SETUP.md) and run from this dir
 
 Connected tests need a dedicated running emulator. They use simulated API responses and exercise Android Keystore and UI behavior. Use a separate device for live account testing. The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
+To include the CameraX capture tests, use an isolated emulator with an emulated back camera and host audio disabled (`-camera-back emulated -no-audio`). These tests grant camera and microphone access on that emulator and capture temporary media. Run `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.syntheticCamera=true` with that emulator selected.
+
 ## Current scope
 
 - Browser sign-in with PKCE, encrypted session restoration, token renewal and local sign-out.
@@ -30,7 +32,8 @@ Connected tests need a dedicated running emulator. They use simulated API respon
 - Tap a full `@username@domain` or hashtag in a caption, biography or comment to open an exact profile match or a photo and video feed for that tag. Links use the surrounding text color and show feedback on touch or focus.
 - Follow profiles or hashtags. Pending profile requests can be withdrawn. Unfollowing and withdrawal require confirmation and a fresh status check.
 - On profiles and hashtags, the follow control sits to the left of the portrait or hash symbol. The share control on the right opens the system share sheet. Tap the account avatar in the top bar to refresh the feed or sign out locally.
-- Select the camera at the bottom of Home to take a photo, record a video or pick one item from the system library. Preview it and add a caption, alternative text and an audience. The default is public. Approximate location is optional and off by default. Existing files can contain location metadata.
+- Select the camera at the bottom of Home to open the CameraX viewfinder. Tap to focus, pinch or use the zoom buttons, and tap the zoom value to reset. Switch between **Foto** and **Video**. Microphone access is requested when starting a recording. Leaving the app stops recording. The system library remains available even if camera access is denied.
+- Preview a photo or video and add a caption, alternative text and an audience. The default is public. Approximate location is optional and off by default. Existing files can contain location metadata.
 - Imported HEIC/HEIF photos are converted to JPEG copies. Drafts are temporary. When discarding one you can go straight back to media selection. Confirmed publication returns you to Home. Keep the receipt open to monitor video processing or check your profile later. If delivery is uncertain, check for duplicates before submitting again.
 
 Comment creation and publishing multiple attachments remain future work.

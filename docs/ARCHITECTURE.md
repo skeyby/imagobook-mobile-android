@@ -34,7 +34,11 @@ Lo stato del follow è condiviso per profilo o hashtag e indipendente dalla disp
 
 ## Pubblicazione
 
-Il pulsante fotocamera della Home apre una schermata separata. Il feed conserva la posizione e rilascia il video attivo. Il selettore Android fornisce un solo elemento. Per lo scatto e la registrazione l’app di sistema riceve un URI temporaneo tramite `FileProvider`.
+Il pulsante fotocamera della Home apre direttamente il mirino di `PostCamera`. Il feed conserva la posizione e rilascia il video attivo. L’app chiede il permesso fotocamera all’apertura del mirino e quello per il microfono solo quando si avvia la registrazione. Senza microfono autorizzato si possono ancora scattare foto. Il selettore di sistema permette di scegliere un elemento dalla libreria anche senza accesso alla fotocamera.
+
+`CameraSession` collega `LifecycleCameraController` a una `PreviewView` con proporzioni originali e preferisce la fotocamera posteriore. Attiva una sola modalità di acquisizione alla volta. CameraX gestisce il tocco per la messa a fuoco e il gesto di zoom. I pulsanti variano lo zoom di un fattore 1,25 entro i limiti dell’obiettivo e il valore centrale lo riporta a 1×. In orizzontale, quando c’è spazio, i comandi passano a lato del mirino.
+
+Lo scatto JPEG e la registrazione MP4 scrivono direttamente nella cache privata. Il passaggio in pausa ferma la registrazione. Solo il completamento relativo al file in corso può aprire la bozza. Uscendo dal mirino la sessione rilascia la fotocamera e scarta eventuali acquisizioni incomplete.
 
 In “Nuovo post” la barra con Annulla e Pubblica resta visibile durante lo scorrimento. L’anteprima conserva le proporzioni del contenuto e occupa la larghezza disponibile fino a 720 dp. Le foto sono contenute entro il 75% dell’altezza disponibile, senza tagliare o ridimensionare il file. Didascalia e testo alternativo condividono la cornice del feed. Se il testo alternativo supera i 1000 caratteri, un avviso appare sotto il campo e l’invio si disattiva.
 

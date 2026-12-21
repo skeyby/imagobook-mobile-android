@@ -1,8 +1,8 @@
 <resources>
     <string name="create_post">Crea post</string>
     <string name="new_post">Nuovo post</string>
-    <string name="take_photo">Scatta una foto</string>
-    <string name="record_video">Registra un video</string>
+    <string name="take_photo">Scatta foto</string>
+    <string name="record_video">Registra video</string>
     <string name="pick_media">Scegli dalla libreria</string>
     <string name="caption">Didascalia</string>
     <string name="caption_hint">Scrivi una descrizione…</string>
@@ -36,7 +36,7 @@
     <string name="check_publication">Verifica pubblicazione</string>
     <string name="close_post">Chiudi</string>
     <string name="error_import">Impossibile preparare il file. Scegli un’altra foto o un altro video.</string>
-    <string name="error_camera">Impossibile aprire la fotocamera o la libreria.</string>
+    <string name="error_camera">Impossibile acquisire il contenuto. Riprova.</string>
     <string name="error_location">Posizione non disponibile. Riprova o pubblica senza aggiungere la città.</string>
     <string name="location_denied">Accesso alla posizione negato. Puoi pubblicare senza aggiungere la città.</string>
     <string name="location_off">La posizione è disattivata sul dispositivo. Puoi riattivarla nelle impostazioni di Android.</string>

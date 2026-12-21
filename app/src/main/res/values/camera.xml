@@ -1,0 +1,13 @@
+<resources>
+    <string name="camera_title">Fotocamera</string>
+    <string name="camera_mode_error">Modalità non disponibile su questa fotocamera.</string>
+    <string name="microphone_denied">Per registrare video consenti l’accesso al microfono nelle impostazioni.</string>
+    <string name="capture_failed">Acquisizione non riuscita. Riprova.</string>
+    <string name="camera_denied">Accesso alla fotocamera negato. Puoi abilitarlo nelle impostazioni o scegliere dalla libreria.</string>
+    <string name="camera_unavailable">Fotocamera non disponibile. Puoi scegliere dalla libreria.</string>
+    <string name="open_settings">Apri impostazioni</string>
+    <string name="zoom_out">Riduci zoom</string>
+    <string name="zoom_in">Aumenta zoom</string>
+    <string name="zoom_reset">Ripristina zoom</string>
+    <string name="stop_recording">Termina registrazione</string>
+</resources>

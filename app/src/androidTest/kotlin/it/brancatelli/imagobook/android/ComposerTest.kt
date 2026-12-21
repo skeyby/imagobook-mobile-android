@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.action.ViewActions.click
@@ -52,20 +51,26 @@ class ComposerTest {
             }
         })
         model = PostComposer(app, scope, Dispatchers.IO, api, { creds }, { true }, { fail() }, { refreshes.incrementAndGet() })
-        ui.setContent { MaterialTheme { model.state?.let { ComposePost(it, model) } } }
-        ui.runOnIdle { model.open() }
-        ui.onNodeWithText("Scegli dalla libreria").assertExists()
-        val uri = ui.runOnIdle { model.beginCapture(video) }
-        app.contentResolver.openOutputStream(uri)!!.use { output ->
+        val file = ui.runOnUiThread {
+            model.open()
+            model.beginCapture(video)
+        }
+        file.outputStream().use { output ->
             if (portrait) {
                 val bitmap = Bitmap.createBitmap(100, 500, Bitmap.Config.ARGB_8888)
                 try { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)) }
                 finally { bitmap.recycle() }
             } else asset(if (video) "tone.mp4" else "bars.heic").use { it.copyTo(output) }
         }
-        ui.runOnIdle { model.finishCapture(true) }
+        ui.runOnUiThread { model.finishCapture(file, true) }
         ui.waitUntil(10000) { model.state?.busy == null }
         assertNull(model.state?.issue)
+        // Keep editor tests independent of the system permission dialog on returning to the camera.
+        ui.setContent {
+            MaterialTheme {
+                model.state?.takeUnless { it == ComposeState() }?.let { ComposePost(it, model) }
+            }
+        }
         ui.onNodeWithContentDescription("Pubblica").assertIsEnabled()
     }
 
@@ -74,8 +79,7 @@ class ComposerTest {
         try {
             val original = asset("bars.heic").use { it.readBytes() }
             source.writeBytes(original)
-            val uri = FileProvider.getUriForFile(app, app.packageName + ".camera", source)
-            val media = app.importMedia(uri)
+            val media = source.inputStream().use { app.copyMedia(it) }
             try {
                 assertNotEquals(source, media.file)
                 assertEquals("image/jpeg", media.mime)
@@ -148,9 +152,8 @@ class ComposerTest {
         ui.onNodeWithContentDescription("Annulla").performClick()
         assertTrue(file.exists())
         ui.onNodeWithText("Elimina e scegli di nuovo").performClick()
-        ui.onNodeWithText("Scegli dalla libreria").assertIsDisplayed()
+        ui.runOnIdle { assertEquals(ComposeState(), model.state) }
         assertFalse(file.exists())
-        assertNull(model.state!!.draft)
         assertEquals(0, writes.get())
     }
 

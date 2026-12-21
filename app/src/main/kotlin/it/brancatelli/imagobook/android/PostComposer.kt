@@ -5,11 +5,10 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.FileProvider
 import java.io.File
 import kotlinx.coroutines.*
 
-internal enum class DraftWork { IMPORT, LOCATION, SEND, CHECK }
+internal enum class DraftWork { CAPTURE, IMPORT, LOCATION, SEND, CHECK }
 internal enum class LocationIssue { DENIED, DISABLED, UNAVAILABLE }
 
 internal data class ComposeState(
@@ -55,29 +54,34 @@ internal class PostComposer(
     fun close(discard: Boolean = false) {
         val current = state ?: return
         val published = current.result == Publication.Published
-        if (current.busy == DraftWork.SEND) return
+        if (current.busy == DraftWork.SEND || current.busy == DraftWork.CAPTURE) return
         if (current.draft != null && !published && current.result !is Publication.Accepted && !discard) return
         reset()
         if (published) refresh()
     }
 
-    fun beginCapture(video: Boolean): Uri {
-        check(state?.draft == null && state != null && capture == null)
+    fun beginCapture(video: Boolean): File {
+        val current = checkNotNull(state)
+        check(current.draft == null && current.busy == null && capture == null)
         val file = app.draftTemp(if (video) ".mp4" else ".jpg")
         capture = file
-        return FileProvider.getUriForFile(app, app.packageName + ".camera", file)
+        state = ComposeState(busy = DraftWork.CAPTURE)
+        return file
     }
 
     fun unavailable() {
-        capture?.delete()
-        capture = null
-        state = state?.copy(issue = UploadIssue.CAMERA)
+        if (state?.busy == null) state = state?.copy(issue = UploadIssue.CAMERA)
     }
 
-    fun finishCapture(ok: Boolean) {
-        val file = capture ?: return
+    fun finishCapture(file: File, ok: Boolean) {
+        // A callback from a disposed camera must never complete a later capture.
+        if (capture != file) return
         capture = null
-        if (!ok) file.delete() else prepare(file) { app.prepareMedia(file) }
+        state = ComposeState()
+        if (!ok) {
+            file.delete()
+            unavailable()
+        } else prepare(file) { app.prepareMedia(file) }
     }
 
     fun select(uri: Uri) = prepare(null) { app.importMedia(uri) }
