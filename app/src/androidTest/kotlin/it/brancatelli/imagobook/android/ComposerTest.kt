@@ -1,6 +1,7 @@
 package it.brancatelli.imagobook.android
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
@@ -23,6 +24,7 @@ class ComposerTest {
     private val scope = MainScope()
     private val writes = AtomicInteger()
     private val checks = AtomicInteger()
+    private val refreshes = AtomicInteger()
     private val id = "5146b1f5-0e95-4be9-a194-25cb5d1d8081"
     private val limits = """{"instanceUploadLimits":{"maxAttachmentsPerPost":1,"maxAttachmentBytes":500000,
         "maxVideoAttachmentBytes":500000,"maxRequestBytes":600000}}"""
@@ -36,7 +38,7 @@ class ComposerTest {
         if (::model.isInitialized) model.reset()
     }
 
-    private fun start(video: Boolean, send: () -> Reply) {
+    private fun start(video: Boolean, portrait: Boolean = false, send: () -> Reply) {
         val api = OpenBook(Transport {
             when (it.url.encodedPath) {
                 "/rest/v1/instance" -> Reply(200, limits)
@@ -49,13 +51,17 @@ class ComposerTest {
                 else -> error("Unexpected API call")
             }
         })
-        model = PostComposer(app, scope, Dispatchers.IO, api, { creds }, { true }, { fail() }, {})
+        model = PostComposer(app, scope, Dispatchers.IO, api, { creds }, { true }, { fail() }, { refreshes.incrementAndGet() })
         ui.setContent { MaterialTheme { model.state?.let { ComposePost(it, model) } } }
         ui.runOnIdle { model.open() }
         ui.onNodeWithText("Scegli dalla libreria").assertExists()
         val uri = ui.runOnIdle { model.beginCapture(video) }
-        asset(if (video) "tone.mp4" else "bars.heic").use { input ->
-            app.contentResolver.openOutputStream(uri)!!.use { input.copyTo(it) }
+        app.contentResolver.openOutputStream(uri)!!.use { output ->
+            if (portrait) {
+                val bitmap = Bitmap.createBitmap(100, 500, Bitmap.Config.ARGB_8888)
+                try { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)) }
+                finally { bitmap.recycle() }
+            } else asset(if (video) "tone.mp4" else "bars.heic").use { it.copyTo(output) }
         }
         ui.runOnIdle { model.finishCapture(true) }
         ui.waitUntil(10000) { model.state?.busy == null }
@@ -117,13 +123,35 @@ class ComposerTest {
         ui.onNodeWithText("Solo follower").assertExists()
         assertNull(model.state!!.draft!!.location)
         ui.onNodeWithContentDescription("Annulla").performClick()
-        ui.onNodeWithText("Conserva bozza").performClick()
+        ui.onNodeWithText("Continua a modificare").performClick()
+        ui.onNode(isDialog()).assertDoesNotExist()
         assertTrue(file.exists())
         ui.onNodeWithContentDescription("Annulla").performClick()
-        ui.onNodeWithText("Elimina bozza").performClick()
-        ui.waitForIdle()
+        ui.onNodeWithText("Elimina e chiudi").assertIsDisplayed().performClick()
+        ui.onNode(isDialog()).assertDoesNotExist()
+        assertNull(model.state)
         assertFalse(file.exists())
         assertEquals(1, writes.get())
+    }
+
+    @Test fun tallPhotoLeavesRoomForCaptionAndCanBeReplacedAfterConfirmation() {
+        start(false, portrait = true) { error("Unexpected publication") }
+        val file = model.state!!.draft!!.media.file
+        val photo = ui.onNodeWithContentDescription("Foto")
+        val height = ui.onRoot().fetchSemanticsNode().size.height
+        ui.waitUntil(5000) { photo.fetchSemanticsNode().size.height > height / 2 }
+        assertTrue(photo.fetchSemanticsNode().size.height <= height * .75f + 1)
+        ui.onNodeWithContentDescription("Didascalia").assertIsDisplayed()
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, options)
+        assertEquals(500, options.outHeight)
+        ui.onNodeWithContentDescription("Annulla").performClick()
+        assertTrue(file.exists())
+        ui.onNodeWithText("Elimina e scegli di nuovo").performClick()
+        ui.onNodeWithText("Scegli dalla libreria").assertIsDisplayed()
+        assertFalse(file.exists())
+        assertNull(model.state!!.draft)
+        assertEquals(0, writes.get())
     }
 
     @Test fun backFromFullscreenReturnsToTheSameVideoDraft() {
@@ -148,10 +176,8 @@ class ComposerTest {
         ui.waitUntil(5000) { model.state?.result is Publication.Accepted }
         ui.onNodeWithText("Video in elaborazione").assertExists()
         ui.onNodeWithText("Verifica pubblicazione").performClick()
-        ui.waitUntil(5000) { model.state?.result == Publication.Published }
-        ui.onNodeWithText("Post pubblicato").assertExists()
-        ui.onNodeWithText("Chiudi").performClick()
-        ui.waitForIdle()
+        ui.waitUntil(5000) { model.state == null }
+        assertEquals(1, refreshes.get())
         assertFalse(file.exists())
         assertEquals(1, writes.get())
         assertEquals(1, checks.get())
@@ -160,9 +186,9 @@ class ComposerTest {
     @Test fun publishedPhotoNeedsNoResubmissionEvenWithAnUnreadableResponseBody() {
         start(false) { Reply(201, "broken") }
         ui.onNodeWithContentDescription("Pubblica").performClick()
-        ui.waitUntil(5000) { model.state?.result == Publication.Published }
+        ui.waitUntil(5000) { model.state == null }
         ui.runOnIdle { model.submit(); model.checkStatus() }
-        ui.onNodeWithText("Post pubblicato").assertIsDisplayed()
+        assertEquals(1, refreshes.get())
         assertEquals(1, writes.get())
         assertEquals(0, checks.get())
     }
@@ -178,5 +204,6 @@ class ComposerTest {
         ui.mainClock.advanceTimeBy(6000)
         assertNull(model.state)
         assertEquals(0, checks.get())
+        assertEquals(0, refreshes.get())
     }
 }

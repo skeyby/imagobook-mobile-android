@@ -23,6 +23,9 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 
@@ -34,9 +37,27 @@ internal fun BoxScope.VideoSurface(
     onFullscreen: (Boolean) -> Unit,
     controls: (Boolean) -> Unit = {},
     cover: (() -> Unit)? = null,
+    showOnOpen: Boolean = false,
     gestures: (@Composable BoxScope.(show: () -> Unit) -> Unit)? = null
 ) {
     if (fullscreen) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(player, lifecycle) {
+            var resume = false
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_PAUSE -> {
+                        resume = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+                        player.pause()
+                        player.volume = 0f
+                    }
+                    Lifecycle.Event.ON_RESUME -> if (resume) player.play()
+                    else -> Unit
+                }
+            }
+            lifecycle.addObserver(observer)
+            onDispose { lifecycle.removeObserver(observer) }
+        }
         Dialog(onDismissRequest = { onFullscreen(false) }, properties = DialogProperties(
             usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false
         )) {
@@ -60,11 +81,11 @@ internal fun BoxScope.VideoSurface(
             }
             val title = stringResource(R.string.fullscreen_video)
             Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().semantics { paneTitle = title }) {
-                PlaybackControls(player, true, onFullscreen, controls, cover, null)
+                PlaybackControls(player, true, onFullscreen, controls, cover, true, null)
             }
         }
     } else {
-        PlaybackControls(player, false, onFullscreen, controls, cover, gestures)
+        PlaybackControls(player, false, onFullscreen, controls, cover, showOnOpen, gestures)
     }
 }
 
@@ -76,6 +97,7 @@ private fun BoxScope.PlaybackControls(
     onFullscreen: (Boolean) -> Unit,
     controls: (Boolean) -> Unit,
     cover: (() -> Unit)?,
+    showOnOpen: Boolean,
     gestures: (@Composable BoxScope.(show: () -> Unit) -> Unit)?
 ) {
     val expand by rememberUpdatedState(onFullscreen)
@@ -96,7 +118,7 @@ private fun BoxScope.PlaybackControls(
             })
         }.also {
             it.player = player
-            if (gestures == null) it.showController() else it.hideController()
+            if (gestures == null || showOnOpen) it.showController() else it.hideController()
             view = it
         }
     }, onRelease = {

@@ -62,15 +62,20 @@ internal fun ComposePost(state: ComposeState, model: PostComposer) {
             ImageRequest.Builder(context).data(media.file).size(2048).build()
         })
     } else null
-    val scroll = rememberScrollState()
+    val scroll = key(media) { rememberScrollState() }
     Column(Modifier.fillMaxSize().background(feedBackground())
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
         horizontalAlignment = Alignment.CenterHorizontally) {
         ComposerToolbar(state, photo, scroll, ::close, model::submit)
         if (draft != null && result == null) {
-            Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().verticalScroll(scroll)) {
-                DraftPreview(draft.media, photo, foreground && !discard && state.busy != DraftWork.SEND)
-                DraftFields(draft, state, model)
+            BoxWithConstraints(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth()) {
+                val width = maxWidth
+                val heightLimit = maxHeight * .75f
+                Column(Modifier.fillMaxWidth().verticalScroll(scroll)) {
+                    DraftPreview(draft.media, photo, width, heightLimit,
+                        foreground && !discard && state.busy != DraftWork.SEND)
+                    DraftFields(draft, state, model)
+                }
             }
         } else {
             Column(Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth()
@@ -99,8 +104,19 @@ internal fun ComposePost(state: ComposeState, model: PostComposer) {
         onDismissRequest = { discard = false },
         title = { Text(stringResource(R.string.discard_question)) },
         text = { Text(stringResource(R.string.discard_message)) },
-        confirmButton = { TextButton(onClick = { model.close(discard = true) }) { Text(stringResource(R.string.discard_draft)) } },
-        dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.keep_draft)) } }
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = {
+                    discard = false
+                    model.close(discard = true)
+                    model.open()
+                }) { Text(stringResource(R.string.discard_reselect), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { model.close(discard = true) }) {
+                    Text(stringResource(R.string.discard_draft), color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = { discard = false }) { Text(stringResource(R.string.keep_draft)) }
+            }
+        }
     )
 }
 
@@ -156,7 +172,7 @@ private fun ToolbarAction(icon: Int, label: Int, enabled: Boolean, action: () ->
 }
 
 @Composable
-private fun DraftPreview(media: DraftFile, photo: AsyncImagePainter?, active: Boolean) {
+private fun DraftPreview(media: DraftFile, photo: AsyncImagePainter?, width: Dp, maxPhotoHeight: Dp, active: Boolean) {
     val shape = RoundedCornerShape(4.dp)
     val edge = LocalContentColor.current.copy(alpha = .2f)
     var videoError by remember(media) { mutableStateOf(false) }
@@ -174,7 +190,7 @@ private fun DraftPreview(media: DraftFile, photo: AsyncImagePainter?, active: Bo
                 val image = (imageState as? AsyncImagePainter.State.Success)?.result?.image
                 val ratio = if (image != null && image.width > 0 && image.height > 0)
                     image.width.toFloat() / image.height else 1f
-                Image(photo, stringResource(R.string.photo), Modifier.fillMaxWidth().aspectRatio(ratio),
+                Image(photo, stringResource(R.string.photo), Modifier.fillMaxWidth().height(minOf(width / ratio, maxPhotoHeight)),
                     contentScale = ContentScale.Fit)
                 if (image == null) CircularProgressIndicator()
             }
@@ -217,7 +233,7 @@ private fun Receipt(result: Publication, state: ComposeState, foreground: Boolea
     }
     Text(stringResource(title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
     when (result) {
-        Publication.Published -> Unit
+        Publication.Published -> LaunchedEffect(model) { model.close() }
         Publication.Uncertain -> {
             Text(stringResource(R.string.duplicate_note))
             OutlinedButton(onClick = model::allowRetry) { Text(stringResource(R.string.allow_retry)) }

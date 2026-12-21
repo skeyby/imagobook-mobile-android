@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -31,6 +32,7 @@ class BrowseTest {
     private val comment = """{"commentId":"$person","commentPostId":"$post","commentParentId":null,
         "commentAuthor":$author,"commentContent":"Che bella luce!"}"""
     private val likes = AtomicInteger()
+    private val timelines = AtomicInteger()
     private val comments = AtomicInteger()
     @Volatile private var changed = false
     @Volatile private var uncertain = false
@@ -56,7 +58,11 @@ class BrowseTest {
             when (request.url.encodedPath) {
                 "/rest/v1/me" -> Reply(200, """{"myPerson":$profile}""")
                 "/rest/v1/persons/$person" -> Reply(200, profile)
-                POSTS, "/rest/v1/persons/$person/posts" -> Reply(200, "[" + entry(false) + "]")
+                POSTS -> {
+                    timelines.incrementAndGet()
+                    Reply(200, "[" + entry(false) + "]")
+                }
+                "/rest/v1/persons/$person/posts" -> Reply(200, "[" + entry(false) + "]")
                 "$POSTS/$post" -> if (limited) Reply(429, "") else Reply(200, entry(changed))
                 "$POSTS/$post/comments" -> {
                     comments.incrementAndGet()
@@ -156,6 +162,27 @@ class BrowseTest {
         ui.onNodeWithText("Un viaggio").assertExists()
     }
 
+    @Test fun pullToRefreshChecksThePostBeforeReloadingComments() {
+        val list = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        fun pull() = list.performTouchInput { swipeDown(startY = height * .25f, endY = height * .9f) }
+        pull()
+        ui.waitUntil(5000) { timelines.get() == 2 }
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText("Che bella luce!"))
+        changed = true
+        pull()
+        waitFor(hasText("Mostra contenuto"))
+        ui.onNodeWithText("Che bella luce!").assertDoesNotExist()
+        assertEquals(1, comments.get())
+        ui.onNodeWithText("Mostra contenuto").performClick()
+        waitFor(hasText("Che bella luce!"))
+        pull()
+        ui.waitUntil(5000) { comments.get() == 3 }
+        waitFor(hasText("Che bella luce!"))
+        assertEquals(2, timelines.get())
+        assertEquals(0, likes.get())
+    }
+
     @Test fun changedWarningBlocksCommentRequestsAndCoverClearsTheThread() {
         changed = true
         ui.onNodeWithText("Un viaggio").performClick()
@@ -164,7 +191,7 @@ class BrowseTest {
         ui.onNodeWithText("Mostra contenuto").performClick()
         waitFor(hasText("Che bella luce!"))
         assertEquals(1, comments.get())
-        ui.onNodeWithText("Nascondi contenuto").performClick()
+        ui.onNodeWithContentDescription("Nascondi contenuto").performClick()
         ui.onNodeWithText("Che bella luce!").assertDoesNotExist()
         ui.onNodeWithText("Un viaggio").assertDoesNotExist()
         ui.onNodeWithText("Mostra contenuto").performClick()

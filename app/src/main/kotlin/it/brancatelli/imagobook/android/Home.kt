@@ -17,6 +17,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,8 +34,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,9 +44,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.Lifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
-import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.max
 
 @Composable
 fun Browse(state: Screen, model: ImagoModel) {
@@ -95,17 +92,9 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
     val visible by remember {
         derivedStateOf { list.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }
     }
-    val center by remember {
-        derivedStateOf {
-            val layout = list.layoutInfo
-            val top = layout.viewportStartOffset
-            val end = layout.viewportEndOffset
-            layout.visibleItemsInfo.maxByOrNull {
-                min(it.offset + it.size, end) - max(it.offset, top)
-            }?.takeIf {
-                min(it.offset + it.size, end) - max(it.offset, top) >= min(it.size, end - top) / 2
-            }?.key
-        }
+    val videos = remember { FeedVideos() }
+    LaunchedEffect(list, fullscreenPost) {
+        if (fullscreenPost == null) videos.track(list)
     }
     val foreground = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value == Lifecycle.State.RESUMED
     val background = feedBackground()
@@ -129,14 +118,12 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
             (nearEnd || (detail?.readable == true && thread.isEmpty()))) model.load(false)
     }
     val accountMenu: @Composable () -> Unit = {
-        AccountMenu(state, model, menu, { menu = it }) {
-            model.load(true)
-            if (target != null) model.follow(target)
-        }
+        AccountMenu(state, model, menu, { menu = it }, model::refresh)
     }
     Column(Modifier.fillMaxSize().background(background).safeDrawingPadding()) {
         if (!home) NavigationBar(state, back, accountMenu)
-        Box(Modifier.fillMaxSize()) {
+        PullToRefreshBox(isRefreshing = state.loading && state.retryReset,
+            onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().nestedScroll(scroll), state = list,
                 contentPadding = PaddingValues(top = if (home) 72.dp else 0.dp, bottom = if (home) 100.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -146,8 +133,8 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                 }
                 items(posts, key = { it.id }) { post ->
                     val fullscreen = fullscreenPost == post.id
-                    val active = foreground && !menu && (fullscreenPost ?: center) == post.id
-                    PostRow(post, post.id in visible || fullscreen, active, model, detail, fullscreen) { expanded ->
+                    val active = fullscreen || (foreground && !menu && fullscreenPost == null && post.id in visible)
+                    PostRow(post, post.id in visible || fullscreen, active, model, detail, videos, fullscreen) { expanded ->
                         if (expanded) fullscreenPost = post.id
                         else if (fullscreenPost == post.id) fullscreenPost = null
                     }
@@ -198,12 +185,12 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
 private val shade = Color.Black.copy(alpha = .64f)
 
 @Composable
-fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, detail: Detail? = null,
-            fullscreen: Boolean = false, onFullscreen: (Boolean) -> Unit = {}) {
+internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, detail: Detail? = null,
+            videos: FeedVideos = remember { FeedVideos() }, fullscreen: Boolean = false, onFullscreen: (Boolean) -> Unit = {}) {
     val reaction = model.reaction(post)
     val inDetail = detail != null
     var controls by remember { mutableStateOf(false) }
-    var mediaVisible by remember { mutableStateOf(false) }
+    var mediaHeight by remember { mutableIntStateOf(0) }
     var consent by remember(post.id, post.gated, post.content, post.warning, post.attachments) { mutableStateOf(false) }
     val covered = post.gated && if (detail != null) !detail.revealed else !consent || !visible
     // Rotation can move the playing item outside the resized list's viewport.
@@ -262,21 +249,29 @@ fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, de
     }
 
     Column(Modifier.onSizeChanged { height = it.height }) {
-        if (post.visuals.isNotEmpty()) Box(frame.onGloballyPositioned { coordinates ->
-            // A long caption can still be visible when the video has scrolled off screen.
-            val viewport = coordinates.parentLayoutCoordinates?.parentLayoutCoordinates?.size?.height
-                ?: coordinates.size.height
-            val threshold = min(viewport, coordinates.size.height) / 2f
-            mediaVisible = threshold > 0 && coordinates.boundsInWindow().height >= threshold
-        }) {
+        if (post.visuals.isNotEmpty()) Box(frame.onSizeChanged { mediaHeight = it.height }) {
             HorizontalPager(pager, verticalAlignment = Alignment.CenterVertically) { index ->
                 val media = post.visuals[index]
                 key(media) {
                     val toggle: () -> Unit = { model.react(post) }
                     val aspect = if (index == 0) firstAspect else remember { mutableFloatStateOf(media.aspect) }
-                    if (media.video && active && (mediaVisible || fullscreen) && index == pager.settledPage) {
-                        Video(media, aspect, reaction, toggle, fullscreen, onFullscreen,
-                            if (post.gated) ({ reveal(false) }) else null) { controls = it }
+                    if (media.video && index == pager.settledPage) {
+                        val id = VideoId(post.id, media.id)
+                        DisposableEffect(id, mediaHeight) {
+                            videos.measure(id, mediaHeight)
+                            onDispose { videos.remove(id) }
+                        }
+                        var requested by remember { mutableStateOf(false) }
+                        if (active && (fullscreen || videos.owner == id)) {
+                            Video(media, aspect, reaction, toggle, fullscreen, onFullscreen, requested,
+                                if (post.gated) ({ reveal(false) }) else null) { shown ->
+                                controls = shown
+                                if (shown) requested = false
+                            }
+                        } else Photo(media, aspect, reaction, toggle) {
+                            requested = true
+                            videos.select(id)
+                        }
                     } else Photo(media, aspect, reaction, toggle)
                 }
             }
@@ -296,9 +291,10 @@ fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, de
                 Text("♥", Modifier.align(Alignment.BottomEnd).padding(14.dp).clearAndSetSemantics { contentDescription = liked },
                     color = Color(0xffe83838), style = MaterialTheme.typography.headlineSmall)
             }
-            if (post.gated && !controls) TextButton(onClick = { reveal(false) },
-                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(shade, CircleShape)) {
-                Text(stringResource(R.string.hide), color = Color.White, style = MaterialTheme.typography.labelSmall)
+            if (post.gated && !controls) IconButton(onClick = { reveal(false) },
+                modifier = Modifier.align(Alignment.TopStart).padding(10.dp)) {
+                Icon(painterResource(R.drawable.eye_slash), stringResource(R.string.hide),
+                    Modifier.size(44.dp).background(shade, CircleShape).padding(11.dp), tint = Color.White)
             }
             if (!controls && post.visuals.size > 1) {
                 Text(stringResource(R.string.position, pager.currentPage + 1, post.visuals.size),

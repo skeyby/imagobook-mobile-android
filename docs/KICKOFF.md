@@ -23,6 +23,20 @@ Usare Kotlin e Jetpack Compose. Partire da accesso, ripristino della sessione e 
 
 La prima build usa `it.brancatelli.imagobook.android`, callback `it.brancatelli.imagobook.android://oauth/callback` e Android 10 (API 29) come minimo. Il livello SDK installato per compilare non fissa la versione minima supportata. Le priorità successive restano da concordare.
 
+## Differenze ancora aperte rispetto a iOS
+
+Le due guide di copertura riportano le stesse 21 combinazioni di metodo e percorso, contando separatamente lettura, creazione e rimozione dei follow. La pagina OAuth di autorizzazione è comune ed è conteggiata a parte. Restano differenze nel comportamento dei client.
+
+| Area | Cosa resta da allineare su Android |
+| --- | --- |
+| Fotocamera | iOS apre direttamente il mirino con accesso alla libreria, selezione foto/video, zoom con gesto e pulsanti e messa a fuoco al tocco sui dispositivi compatibili. Android delega scatto e registrazione alla fotocamera di sistema. |
+| Account | Aggiungere il dominio dell’istanza, distinguere caricamento ed errore di `/me` e consentire di riprovare il solo caricamento dell’account. Su iOS il menu permette di aggiornare la Home anche dalle schermate interne. |
+| Profili | Separare gli errori e i tentativi di ricarica del profilo da quelli del feed. Distinguere le richieste soggette ad approvazione, disabilitare le nuove richieste verso profili sospesi o inattivi e consentire di aggiornare il solo stato del follow dal menu del pulsante. |
+| Lettura | Risolvere i collegamenti Markdown relativi sulla base degli URI di post, profilo e commento. Distinguere le istanze senza supporto per i commenti dagli errori temporanei e ricontrollare il post in caso di 404 sui commenti. |
+| CW | Su Android 10 e 11 il contenuto è coperto da uno sfondo opaco. La miniatura sfocata è disponibile da Android 12. |
+
+Scrittura e modifica dei commenti, creazione di caroselli, ricerca generale e notifiche sono rimandate anche nel riferimento iOS.
+
 ## Riferimenti iOS in sola lettura
 
 In `../imagobook-mobile-ios/` consultare il README per le funzioni correnti, `docs/API_COVERAGE.md` per l’uso delle operazioni, `docs/ARCHITECTURE.md` per le transizioni di stato e `Tests/OpenBookCoreTests/` per i casi limite. Le prove grafiche restano in `analysis/logo_design/`. Qui conserviamo solo i [vettori finali](../design/brand).

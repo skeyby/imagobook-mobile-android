@@ -65,7 +65,7 @@ class WarningTest {
         assertFalse(photo.url in requests)
         reveal()
         ui.waitUntil(5000) { photo.url in requests }
-        ui.onNodeWithText("Nascondi contenuto").performClick()
+        ui.onNodeWithContentDescription("Nascondi contenuto").performClick()
         reveal()
         ui.onNode(list).performScrollToIndex(8)
         ui.waitForIdle()
@@ -111,7 +111,7 @@ class WarningTest {
             ui.onNodeWithText(caption).assertIsDisplayed()
             assertEquals(frame, shown.fetchSemanticsNode().boundsInRoot)
             assertEquals(top, next.fetchSemanticsNode().boundsInRoot.top, 0f)
-            ui.onNodeWithText("Nascondi contenuto").assertIsDisplayed().performTouchInput { click() }
+            ui.onNodeWithContentDescription("Nascondi contenuto").assertIsDisplayed().performTouchInput { click() }
             assertEquals(frame, hidden.fetchSemanticsNode().boundsInRoot)
             assertEquals(top, next.fetchSemanticsNode().boundsInRoot.top, 0f)
         }

@@ -220,6 +220,25 @@ class ImagoModel(
         return api.refresh(current).also(::persist)
     }
 
+    fun refresh() {
+        val current = state.value
+        if (!current.connected || current.loading) return
+        val detail = current.detail
+        if (detail == null) {
+            load(true)
+            current.followTarget?.let { follow(it) }
+            return
+        }
+        // A refresh must re-read the canonical post before loading any comments.
+        state.value = current.copy(retryReset = true)
+        runWork {
+            val fresh = api.post(credentials(), detail.source.id)
+            val keepConsent = detail.revealed && detail.post?.sameContent(fresh) == true
+            val updated = detail.loaded(fresh).copy(revealed = keepConsent)
+            current.copy(detail = updated, more = updated.readable, error = null, errorStatus = null, retryReset = false)
+        }
+    }
+
     fun load(reset: Boolean, retry: Boolean = false) {
         val current = state.value
         if (!current.connected || current.loading || (!reset && !current.more)) return
@@ -325,12 +344,13 @@ class ImagoModel(
         if (detail.post?.gated != true || detail.revealed == show) return
         task?.cancel()
         state.value = current.copy(detail = detail.copy(revealed = show, discussion = Discussion()),
-            loading = false, error = null, more = show)
+            loading = false, error = null, more = show, retryReset = false)
         if (show) load(false)
     }
 
     fun retry() {
         val current = state.value
+        if (current.detail != null && current.retryReset) return refresh()
         val invalid = current.error in listOf(Problem.CURSOR, Problem.FORBIDDEN, Problem.UNAVAILABLE)
         load(current.retryReset || invalid, retry = true)
     }

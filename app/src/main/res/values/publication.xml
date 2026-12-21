@@ -23,8 +23,9 @@
     <string name="sending">Invio in corso…</string>
     <string name="discard_question">Eliminare la bozza?</string>
     <string name="discard_message">Perderai il contenuto della bozza. L’originale nella libreria rimarrà invariato.</string>
-    <string name="discard_draft">Elimina bozza</string>
-    <string name="keep_draft">Conserva bozza</string>
+    <string name="discard_draft">Elimina e chiudi</string>
+    <string name="discard_reselect">Elimina e scegli di nuovo</string>
+    <string name="keep_draft">Continua a modificare</string>
     <string name="published">Post pubblicato</string>
     <string name="accepted">Video in elaborazione</string>
     <string name="pending_note">L’istanza ha ricevuto il video. Puoi attendere qui la conferma o controllare il tuo profilo più tardi.</string>

@@ -75,7 +75,7 @@ fun AccountMenu(state: Screen, model: ImagoModel, expanded: Boolean, show: (Bool
                 onClick = { show(false); account?.let(model::profile) }
             )
             HorizontalDivider()
-            if (state.detail == null) DropdownMenuItem(text = { Text(stringResource(R.string.refresh)) },
+            DropdownMenuItem(text = { Text(stringResource(R.string.refresh)) },
                 onClick = { show(false); refresh() }, enabled = !state.loading)
             DropdownMenuItem(text = { Text(stringResource(R.string.logout)) }, onClick = { model.disconnect() })
         }

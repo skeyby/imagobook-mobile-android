@@ -34,38 +34,44 @@ fun Modifier.likeGesture(reaction: Reaction, toggle: () -> Unit, single: (() -> 
     val action = stringResource(if (reaction.liked) R.string.unlike else R.string.like)
     val controls = stringResource(R.string.controls)
     val currentToggle by rememberUpdatedState(toggle)
+    val currentSingle by rememberUpdatedState(single)
     val enabled = !reaction.busy && !reaction.mustRead
     return this.semantics {
         if (enabled) customActions = listOf(CustomAccessibilityAction(action) { currentToggle(); true })
         if (single != null) onClick(controls) { single(); true }
     }.pointerInput(enabled, single != null) {
         detectTapGestures(
-            onTap = if (single != null) ({ single() }) else null,
+            onTap = if (single != null) ({ currentSingle?.invoke() }) else null,
             onDoubleTap = if (enabled) ({ currentToggle() }) else null
         )
     }
 }
 
 @Composable
-fun Photo(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: () -> Unit) {
+fun Photo(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: () -> Unit, play: (() -> Unit)? = null) {
     val url = if (media.video) media.safePreview else mediaUrl(media.url)
     var attempt by remember { mutableIntStateOf(0) }
     var loaded by remember(attempt) { mutableStateOf(false) }
     var failed by remember(attempt) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().aspectRatio(aspect.floatValue).background(Color(0xff29292c)), contentAlignment = Alignment.Center) {
         when {
-            url == null && media.video -> Text(stringResource(R.string.video), color = Color.White)
+            (url == null || failed) && media.video -> Text(stringResource(R.string.video), color = Color.White)
             failed || url == null -> MediaError { attempt++ }
             else -> key(attempt) {
-                AsyncImage(url, media.alt ?: stringResource(if (media.video) R.string.video else R.string.photo),
+                AsyncImage(url, if (media.video) null else media.alt ?: stringResource(R.string.photo),
                     if (loaded && !media.video) Modifier.matchParentSize().likeGesture(reaction, toggle)
                     else Modifier.matchParentSize(), contentScale = ContentScale.Fit,
                     onSuccess = { result ->
                         loaded = true
                         val image = result.result.image
-                        if (image.width > 0 && image.height > 0) aspect.floatValue = image.width.toFloat() / image.height
+                        if ((!media.video || media.width == null || media.height == null) &&
+                            image.width > 0 && image.height > 0) aspect.floatValue = image.width.toFloat() / image.height
                     }, onError = { failed = true })
             }
+        }
+        if (play != null) {
+            val label = media.alt ?: stringResource(R.string.video)
+            Box(Modifier.matchParentSize().semantics { contentDescription = label }.likeGesture(reaction, toggle, play))
         }
     }
 }
@@ -96,7 +102,8 @@ internal val LocalFeedPlayer = staticCompositionLocalOf<(Context, String) -> Exo
 
 @Composable
 internal fun Video(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: () -> Unit,
-          fullscreen: Boolean, onFullscreen: (Boolean) -> Unit, cover: (() -> Unit)?, controls: (Boolean) -> Unit) {
+          fullscreen: Boolean, onFullscreen: (Boolean) -> Unit, requested: Boolean,
+          cover: (() -> Unit)?, controls: (Boolean) -> Unit) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     val url = remember(media.url) { mediaUrl(media.url) }
@@ -138,7 +145,7 @@ internal fun Video(media: Media, aspect: MutableFloatState, reaction: Reaction, 
         if (message != null) MediaError(message) { attempt++ }
         else if (current != null) {
             val label = media.alt ?: stringResource(R.string.video)
-            VideoSurface(current, fullscreen, onFullscreen, controls, cover) { show ->
+            VideoSurface(current, fullscreen, onFullscreen, controls, cover, requested) { show ->
                 Box(Modifier.matchParentSize().semantics { contentDescription = label }
                     .likeGesture(reaction, toggle, show))
             }
