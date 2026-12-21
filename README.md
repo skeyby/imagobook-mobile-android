@@ -23,16 +23,16 @@ Connected tests need a dedicated running emulator. They use simulated API respon
 - Browser sign-in with PKCE, encrypted session restoration, token renewal and local sign-out.
 - Personal timeline, visual attachment filtering, continuous pagination, refresh and explicit retry.
 - Full-width photos, mixed carousels, muted inline video and sensitive content covers. Double tap a loaded photo or a video with hidden controls to toggle a like. An equivalent accessibility action is available. Confirmed reactions follow the post across screens.
+- Tap a playing video to show controls. The fullscreen button at the bottom right expands the video. Use the same button or Android Back to return. The × hides the controls. The crossed-out eye covers sensitive content again and closes fullscreen playback. Video drafts support fullscreen preview too.
 - Select an author or the identity in the account menu to open a profile. View the avatar, handle, biography and the instance’s visible photo and video posts, including shares.
 - Select the caption or **Apri post** to open the corresponding attachment, full Markdown text and paginated read-only discussion. Back restores the source feed and carousel. Protected posts require fresh consent if their content changes.
 - Tap a full `@username@domain` or hashtag in a caption, biography or comment to open an exact profile match or a photo and video feed for that tag. Links use the surrounding text color and show feedback on touch or focus.
 - Follow profiles or hashtags. Pending profile requests can be withdrawn. Unfollowing and withdrawal require confirmation and a fresh status check.
 - On profiles and hashtags, the follow control sits to the left of the portrait or hash symbol. The share control on the right opens the system share sheet. Tap the account avatar in the top bar to refresh the feed or sign out locally.
-
 - Select the camera at the bottom of Home to take a photo, record a video or pick one item from the system library. Preview it and add a caption, alternative text and an audience. The default is public. Approximate location is optional and off by default. Existing files can contain location metadata.
 - Imported HEIC/HEIF photos are converted to JPEG copies. Drafts are temporary. Keep the receipt open to monitor video processing or check your profile later. If delivery is uncertain, check for duplicates before submitting again.
 
-Comment creation, fullscreen video and publishing multiple attachments remain future work.
+Comment creation and publishing multiple attachments remain future work.
 
 See [product decisions](docs/KICKOFF.md), [architecture](docs/ARCHITECTURE.md), [API coverage](docs/API_COVERAGE.md) and [agent guidelines](AGENTS.md).
 

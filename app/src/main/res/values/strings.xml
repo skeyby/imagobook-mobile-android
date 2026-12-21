@@ -49,6 +49,8 @@
     <string name="like_refresh">Impossibile aggiornare lo stato del Mi piace.</string>
     <string name="verify_like">Verifica stato</string>
     <string name="controls">Mostra controlli video</string>
+    <string name="hide_controls">Nascondi controlli video</string>
+    <string name="fullscreen_video">Video a schermo intero</string>
     <string name="open_attachment">Apri allegato · %1$s</string>
     <string name="shared_by">Rilanciato da %1$s</string>
     <string name="bad_origin">Inserisci un indirizzo HTTPS senza percorsi, ad esempio https://social.example.org.</string>

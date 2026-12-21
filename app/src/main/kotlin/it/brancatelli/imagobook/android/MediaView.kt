@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -28,7 +27,6 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
-import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 
 @Composable
@@ -92,22 +90,24 @@ internal fun videoPlayer(context: Context): ExoPlayer {
     return ExoPlayer.Builder(context, renderers).build().apply { volume = 0f }
 }
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal val LocalFeedPlayer = staticCompositionLocalOf<(Context, String) -> ExoPlayer> {
+    { context, url -> videoPlayer(context).apply { setMediaItem(MediaItem.fromUri(url)) } }
+}
+
 @Composable
-fun Video(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: () -> Unit, controls: (Boolean) -> Unit) {
-    var view by remember { mutableStateOf<PlayerView?>(null) }
-    var shown by remember { mutableStateOf(false) }
+internal fun Video(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: () -> Unit,
+          fullscreen: Boolean, onFullscreen: (Boolean) -> Unit, cover: (() -> Unit)?, controls: (Boolean) -> Unit) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
-    var player by remember { mutableStateOf<ExoPlayer?>(null) }
+    val url = remember(media.url) { mediaUrl(media.url) }
+    val createPlayer = LocalFeedPlayer.current
+    val current = remember(attempt, url) { url?.let { createPlayer(context, it) } }
     var errorMessage by remember(attempt) { mutableStateOf<Int?>(null) }
-    DisposableEffect(attempt) {
-        val url = mediaUrl(media.url)
-        val current = if (url == null) null else videoPlayer(context)
-        if (current != null && url != null) {
+    DisposableEffect(current) {
+        if (current != null) {
             current.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    shown = false
+                    onFullscreen(false)
                     controls(false)
                     errorMessage = when (error.errorCode) {
                         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
@@ -124,13 +124,11 @@ fun Video(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: (
                         aspect.floatValue = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
                 }
             })
-            current.setMediaItem(MediaItem.fromUri(url))
             current.prepare()
             current.playWhenReady = true
-            player = current
         } else errorMessage = R.string.media_failed
         onDispose {
-            view?.player = null
+            onFullscreen(false)
             current?.release()
             controls(false)
         }
@@ -138,22 +136,12 @@ fun Video(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: (
     Box(Modifier.fillMaxWidth().aspectRatio(aspect.floatValue).background(Color.Black), contentAlignment = Alignment.Center) {
         val message = errorMessage
         if (message != null) MediaError(message) { attempt++ }
-        else {
-            AndroidView(factory = {
-                PlayerView(it).apply {
-                    setControllerAutoShow(false)
-                    setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
-                        shown = visibility == android.view.View.VISIBLE
-                        controls(shown)
-                    })
-                }
-            }, update = { view = it; it.player = player }, modifier = Modifier.matchParentSize())
-            if (!shown) {
-                val label = media.alt ?: stringResource(R.string.video)
+        else if (current != null) {
+            val label = media.alt ?: stringResource(R.string.video)
+            VideoSurface(current, fullscreen, onFullscreen, controls, cover) { show ->
                 Box(Modifier.matchParentSize().semantics { contentDescription = label }
-                    .likeGesture(reaction, toggle) { view?.showController() })
+                    .likeGesture(reaction, toggle, show))
             }
-            player?.let { VideoSound(it, Modifier.align(Alignment.TopEnd).padding(top = 42.dp)) }
         }
     }
 }

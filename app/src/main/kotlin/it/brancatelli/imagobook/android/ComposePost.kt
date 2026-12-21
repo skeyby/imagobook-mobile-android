@@ -31,14 +31,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.ui.PlayerView
 import androidx.media3.common.VideoSize
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
@@ -204,10 +202,9 @@ private fun DraftVideo(media: DraftFile, onAspect: (Float) -> Unit, fail: () -> 
         player.prepare()
         onDispose { player.release() }
     }
+    var fullscreen by remember(player) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-        AndroidView(factory = { PlayerView(it).apply { this.player = player } }, modifier = Modifier.matchParentSize(),
-            onRelease = { it.player = null })
-        VideoSound(player, Modifier.align(Alignment.TopEnd))
+        VideoSurface(player, fullscreen, { fullscreen = it })
     }
 }
 

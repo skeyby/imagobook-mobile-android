@@ -7,6 +7,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
@@ -121,6 +124,21 @@ class ComposerTest {
         ui.waitForIdle()
         assertFalse(file.exists())
         assertEquals(1, writes.get())
+    }
+
+    @Test fun backFromFullscreenReturnsToTheSameVideoDraft() {
+        start(true) { error("Unexpected publication") }
+        val file = model.state!!.draft!!.media.file
+        ui.runOnIdle { model.edit { copy(caption = "Prova") } }
+        ui.waitUntil(10000) { ui.onNodeWithContentDescription("Attiva audio").isDisplayed() }
+        Espresso.onView(withId(androidx.media3.ui.R.id.exo_fullscreen)).perform(click())
+        ui.onNode(isDialog()).assertExists()
+        Espresso.pressBack()
+        ui.onNode(isDialog()).assertDoesNotExist()
+        ui.onNodeWithText("Prova").assertExists()
+        ui.onNodeWithContentDescription("Pubblica").assertIsEnabled()
+        assertTrue(file.exists())
+        assertEquals(0, writes.get())
     }
 
     @Test fun receiptCanOnlyCheckStatusAndConfirmedPostClosesWithoutDiscardPrompt() {

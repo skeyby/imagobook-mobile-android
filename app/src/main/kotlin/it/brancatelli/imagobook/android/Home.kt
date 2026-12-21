@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.*
@@ -77,6 +78,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
     val thread = remember(detail?.discussion) { detail?.discussion?.rows().orEmpty() }
     val posts = if (detail == null) state.posts else listOfNotNull(detail.post)
     val list = rememberLazyListState()
+    var fullscreenPost by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     var heading by rememberSaveable { mutableStateOf(true) }
     val scroll = remember {
@@ -143,7 +145,12 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                     ProfileHeader(state.profile, tag, target, model)
                 }
                 items(posts, key = { it.id }) { post ->
-                    PostRow(post, post.id in visible, foreground && center == post.id && !menu, model, detail)
+                    val fullscreen = fullscreenPost == post.id
+                    val active = foreground && !menu && (fullscreenPost ?: center) == post.id
+                    PostRow(post, post.id in visible || fullscreen, active, model, detail, fullscreen) { expanded ->
+                        if (expanded) fullscreenPost = post.id
+                        else if (fullscreenPost == post.id) fullscreenPost = null
+                    }
                 }
                 if (detail?.readable == true) {
                     item {
@@ -191,13 +198,22 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
 private val shade = Color.Black.copy(alpha = .64f)
 
 @Composable
-fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, detail: Detail? = null) {
+fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, detail: Detail? = null,
+            fullscreen: Boolean = false, onFullscreen: (Boolean) -> Unit = {}) {
     val reaction = model.reaction(post)
     val inDetail = detail != null
     var controls by remember { mutableStateOf(false) }
     var mediaVisible by remember { mutableStateOf(false) }
     var consent by remember(post.id, post.gated, post.content, post.warning, post.attachments) { mutableStateOf(false) }
     val covered = post.gated && if (detail != null) !detail.revealed else !consent || !visible
+    // Rotation can move the playing item outside the resized list's viewport.
+    if (fullscreen) {
+        val container = LocalPinnableContainer.current
+        DisposableEffect(container) {
+            val handle = container?.pin()
+            onDispose { handle?.release() }
+        }
+    }
     fun reveal(show: Boolean) {
         if (inDetail) model.revealDetail(show) else consent = show
     }
@@ -258,8 +274,9 @@ fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, de
                 key(media) {
                     val toggle: () -> Unit = { model.react(post) }
                     val aspect = if (index == 0) firstAspect else remember { mutableFloatStateOf(media.aspect) }
-                    if (media.video && active && mediaVisible && index == pager.settledPage) {
-                        Video(media, aspect, reaction, toggle) { controls = it }
+                    if (media.video && active && (mediaVisible || fullscreen) && index == pager.settledPage) {
+                        Video(media, aspect, reaction, toggle, fullscreen, onFullscreen,
+                            if (post.gated) ({ reveal(false) }) else null) { controls = it }
                     } else Photo(media, aspect, reaction, toggle)
                 }
             }
@@ -279,7 +296,7 @@ fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, de
                 Text("♥", Modifier.align(Alignment.BottomEnd).padding(14.dp).clearAndSetSemantics { contentDescription = liked },
                     color = Color(0xffe83838), style = MaterialTheme.typography.headlineSmall)
             }
-            if (post.gated) TextButton(onClick = { reveal(false) },
+            if (post.gated && !controls) TextButton(onClick = { reveal(false) },
                 modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(shade, CircleShape)) {
                 Text(stringResource(R.string.hide), color = Color.White, style = MaterialTheme.typography.labelSmall)
             }
