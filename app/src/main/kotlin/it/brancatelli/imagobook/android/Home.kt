@@ -1,0 +1,244 @@
+package it.brancatelli.imagobook.android
+
+import android.os.Build
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.nestedscroll.*
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.Lifecycle
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
+import kotlin.math.min
+import kotlin.math.max
+
+@Composable
+fun Home(state: Screen, load: (Boolean, Boolean) -> Unit, retry: () -> Unit, logout: () -> Unit) {
+    val list = rememberLazyListState()
+    var menu by remember { mutableStateOf(false) }
+    var heading by remember { mutableStateOf(true) }
+    val scroll = remember {
+        object : NestedScrollConnection {
+            var distance = 0f
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y * distance < 0) distance = 0f
+                distance += consumed.y
+                if (kotlin.math.abs(distance) > 16f) heading = distance > 0
+                return Offset.Zero
+            }
+        }
+    }
+    val visible by remember {
+        derivedStateOf { list.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }
+    }
+    val center by remember {
+        derivedStateOf {
+            val layout = list.layoutInfo
+            val top = layout.viewportStartOffset
+            val end = layout.viewportEndOffset
+            layout.visibleItemsInfo.maxByOrNull {
+                min(it.offset + it.size, end) - max(it.offset, top)
+            }?.takeIf {
+                min(it.offset + it.size, end) - max(it.offset, top) >= min(it.size, end - top) / 2
+            }?.key
+        }
+    }
+    val foreground = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value == Lifecycle.State.RESUMED
+    val background = if (isSystemInDarkTheme()) Color(0xff222225) else Color(0xffeeeeef)
+    val gap = with(LocalDensity.current) { 5.toDp() }
+    LaunchedEffect(state.revision) {
+        if (state.revision != 0) {
+            list.scrollToItem(0)
+            heading = true
+        }
+    }
+    val nearEnd by remember(state.posts.size) {
+        derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= state.posts.size - 3 }
+    }
+    LaunchedEffect(nearEnd, state.posts.size, state.loading, state.error) {
+        if (nearEnd && state.more && !state.loading && state.error == null) load(false, false)
+    }
+    Box(Modifier.fillMaxSize().background(background).safeDrawingPadding()) {
+        LazyColumn(Modifier.fillMaxSize().nestedScroll(scroll), contentPadding = PaddingValues(top = 72.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(gap)) {
+            items(state.posts, key = { it.id }) { post ->
+                PostRow(post, post.id in visible, foreground && center == post.id && !menu)
+            }
+            item {
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    when {
+                        state.loading -> CircularProgressIndicator()
+                        state.error != null -> {
+                            Text(state.error.message())
+                            TextButton(onClick = retry) {
+                                Text(stringResource(if (state.error == Problem.CURSOR) R.string.restart else R.string.retry))
+                            }
+                        }
+                        state.posts.isEmpty() && !state.more -> Text(stringResource(R.string.empty))
+                    }
+                }
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(heading, enter = slideInVertically { -it }, exit = slideOutVertically { -it }) {
+            Box(Modifier.fillMaxWidth().height(68.dp).background(background), contentAlignment = Alignment.Center) {
+                Image(painterResource(R.drawable.signature), stringResource(R.string.home), Modifier.height(56.dp))
+            }
+        }
+        Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) {
+            val account = state.account
+            val accountLabel = stringResource(R.string.account)
+            IconButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = accountLabel }.background(MaterialTheme.colorScheme.surface, CircleShape)) {
+                Text(account?.name?.take(1) ?: "⋮")
+                if (account?.avatar != null) AsyncImage(account.avatar, null,
+                    Modifier.size(42.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                Text(account?.name ?: stringResource(R.string.account_missing), Modifier.padding(16.dp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text(stringResource(R.string.refresh)) },
+                    onClick = { menu = false; load(true, false) }, enabled = !state.loading)
+                DropdownMenuItem(text = { Text(stringResource(R.string.logout)) }, onClick = logout)
+            }
+        }
+    }
+}
+
+private val shade = Color.Black.copy(alpha = .64f)
+
+@Composable
+fun PostRow(post: Post, visible: Boolean, active: Boolean) {
+    var controls by remember { mutableStateOf(false) }
+    var consent by remember(post) { mutableStateOf(false) }
+    val covered = post.gated && (!consent || !visible)
+    LaunchedEffect(visible) { if (!visible) consent = false }
+    val pager = rememberPagerState { post.visuals.size }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    var height by remember { mutableIntStateOf(0) }
+    val edge = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSystemInDarkTheme()) .26f else .14f)
+    val shape = RoundedCornerShape(4.dp)
+    val frame = Modifier.fillMaxWidth().clip(shape).border(Dp.Hairline, edge, shape)
+    if (covered) {
+        val first = post.visuals.first()
+        val size = if (height > 0) Modifier.height(with(density) { height.toDp() })
+            else Modifier.aspectRatio(first.aspect.coerceIn(.6f, 1.6f))
+        Box(frame.then(size).background(Color.DarkGray).clickable(
+            role = androidx.compose.ui.semantics.Role.Button, onClick = { consent = true }),
+            contentAlignment = Alignment.Center) {
+            if (Build.VERSION.SDK_INT >= 31 && first.safePreview != null) {
+                AsyncImage(first.safePreview, null, Modifier.matchParentSize().blur(36.dp), contentScale = ContentScale.Crop)
+            }
+            Box(Modifier.matchParentSize().background(shade))
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(post.warning ?: stringResource(R.string.cw), color = Color.White,
+                    maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.reveal), Modifier.padding(top = 10.dp), color = Color.White)
+            }
+        }
+        return
+    }
+
+    Column(Modifier.onSizeChanged { height = it.height }) {
+        Box(frame) {
+            HorizontalPager(pager, verticalAlignment = Alignment.CenterVertically) { index ->
+                val media = post.visuals[index]
+                key(media) {
+                    if (media.video && active && index == pager.settledPage) Video(media) { controls = it }
+                    else Photo(media)
+                }
+            }
+            if (!controls) Row(Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(.77f),
+                verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clip(CircleShape).background(shade).padding(5.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    post.author.avatar?.let {
+                        AsyncImage(it, null, Modifier.size(26.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                    }
+                    Text(post.author.name, Modifier.padding(horizontal = 7.dp), color = Color.White,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (!controls && post.liked) {
+                val liked = stringResource(R.string.liked)
+                Text("♥", Modifier.align(Alignment.BottomEnd).padding(14.dp).clearAndSetSemantics { contentDescription = liked },
+                    color = Color(0xffe83838), style = MaterialTheme.typography.headlineSmall)
+            }
+            if (post.gated) TextButton(onClick = { consent = false },
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(shade, CircleShape)) {
+                Text(stringResource(R.string.hide), color = Color.White, style = MaterialTheme.typography.labelSmall)
+            }
+            if (!controls && post.visuals.size > 1) {
+                Text(stringResource(R.string.position, pager.currentPage + 1, post.visuals.size),
+                    Modifier.align(Alignment.TopEnd).padding(10.dp).background(shade, CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    color = Color.White, style = MaterialTheme.typography.labelSmall)
+                for (delta in listOf(-1, 1)) {
+                    val destination = pager.currentPage + delta
+                    if (destination in post.visuals.indices) {
+                        IconButton({ scope.launch { pager.animateScrollToPage(destination) } },
+                            Modifier.align(if (delta < 0) Alignment.CenterStart else Alignment.CenterEnd)) {
+                            Icon(painterResource(R.drawable.arrow),
+                                stringResource(if (delta < 0) R.string.previous else R.string.next),
+                                Modifier.background(shade, CircleShape).padding(5.dp).rotate(if (delta < 0) 180f else 0f),
+                                tint = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+        if (post.content.isNotBlank()) {
+            var expanded by remember(post.content) { mutableStateOf(false) }
+            val radius = 6.dp
+            Text(post.content, Modifier.padding(horizontal = 9.dp).padding(bottom = 6.dp)
+                .fillMaxWidth().clip(RoundedCornerShape(bottomStart = radius, bottomEnd = radius))
+                .background(MaterialTheme.colorScheme.surface)
+                .drawWithContent {
+                    drawContent()
+                    val r = radius.toPx()
+                    val w = size.width - .5f
+                    val h = size.height - .5f
+                    val outline = Path().apply {
+                        moveTo(.5f, 0f)
+                        lineTo(.5f, h - r)
+                        quadraticTo(.5f, h, r, h)
+                        lineTo(w - r, h)
+                        quadraticTo(w, h, w, h - r)
+                        lineTo(w, 0f)
+                    }
+                    drawPath(outline, edge, style = Stroke(1f))
+                }.clickable(onClickLabel = stringResource(if (expanded) R.string.collapse else R.string.expand)) {
+                    expanded = !expanded
+                }.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodySmall, maxLines = if (expanded) Int.MAX_VALUE else 3,
+                overflow = TextOverflow.Ellipsis)
+        }
+    }
+}

@@ -1,0 +1,40 @@
+# ImagoBook for Android
+
+Native Kotlin and Jetpack Compose photo and video client for OpenBook. This first Android prototype uses ImagoBook Mobile iOS as its product reference.
+
+## Run locally
+
+Open this directory in Android Studio and sync Gradle. Select the **app** configuration and a phone running Android 10 (API 29) or later with a browser. Run the app and enter the HTTPS origin of an OpenBook instance that supports public OAuth registration.
+
+The app ID is `it.brancatelli.imagobook.android`. The browser redirects to `it.brancatelli.imagobook.android://oauth/callback`. Keep the manifest and OAuth code in sync if changing the ID. No server secret or developer account is required to build the debug APK.
+
+For the shell, follow the [Mac setup guide](docs/SETUP.md) and run from this directory.
+
+```sh
+./gradlew testDebugUnitTest assembleDebug lintDebug
+./gradlew connectedDebugAndroidTest
+./gradlew installDebug
+```
+
+Connected tests need a dedicated running emulator. They use simulated API responses and exercise Android Keystore and UI behavior. Use a separate device for live account testing. The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Current scope
+
+- Browser sign-in with PKCE, encrypted session restoration, token renewal and local sign-out.
+- Personal timeline, visual attachment filtering, continuous pagination, refresh and explicit retry.
+- Full-width photos, mixed carousels, muted inline video, sensitive content covers, author overlays and expandable plain-text captions. The heart reflects the server's existing like state.
+- The account menu shows the signed-in person and offers refresh and disconnect.
+
+Post details, Markdown links, comments, profiles, likes and follows as actions, fullscreen video and publishing remain future work.
+
+See [product decisions](docs/KICKOFF.md), [architecture](docs/ARCHITECTURE.md), [API coverage](docs/API_COVERAGE.md) and [agent guidelines](AGENTS.md).
+
+## Check the API contract
+
+Run `python3 Scripts/check_api.py` with Python 3.9 or later. No third-party Python packages or account are required. The checker reads `../openbook/docs/api/openapi.json`. Use `--spec /path/to/openapi.json` for another checkout layout. It compares the version, SHA-256 and server operation inventory against [the baseline](docs/api-baseline.json).
+
+Review upstream changes and adapt affected code and tests before running `python3 Scripts/check_api.py --record`. This replaces the baseline and regenerates the [test examples](app/src/test/resources/fixtures) from OpenAPI. Review both sets of changes.
+
+## Provenance
+
+[Guidelines](AGENTS.md) and [contract checker](Scripts/check_api.py) adapted from `imagobook-mobile-ios` at `ece1510`. The [source SVGs](design/brand) come from its `App/Assets.xcassets` and `App/AppIcon.icon/Assets`. The [original license text](docs/LICENSE-ios.txt) accompanies those materials. The Android vector drawables and adaptive icon are local to this project. The Android build is independent of the read-only iOS checkout.

@@ -1,0 +1,162 @@
+package it.brancatelli.imagobook.android
+
+import java.io.IOException
+import java.net.URI
+import java.net.URLDecoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+import okhttp3.FormBody
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class Problem { ORIGIN, CALLBACK, DENIED, SESSION, CLIENT, NETWORK, SERVER, CURSOR, STORAGE, BROWSER }
+class Failure(val problem: Problem) : Exception()
+
+fun origin(input: String): HttpUrl {
+    val raw = input.trim().let { if ("://" in it) it else "https://$it" }
+    val uri = runCatching { URI(raw) }.getOrNull()
+    val url = raw.toHttpUrlOrNull()
+    if (uri == null || uri.rawUserInfo != null || uri.rawPath !in listOf("", "/") ||
+        url == null || !url.isHttps || url.query != null || url.fragment != null ||
+        uri.rawAuthority.isNullOrEmpty() || '@' in uri.rawAuthority
+    ) throw Failure(Problem.ORIGIN)
+    return url
+}
+
+class Login(val instance: HttpUrl, val client: String, val state: String, val verifier: String, val started: Long)
+class Session(val instance: HttpUrl, val client: String, val token: String, val refresh: String?, val expires: Long)
+
+object OAuth {
+    const val REDIRECT = "it.brancatelli.imagobook.android://oauth/callback"
+    private val random = SecureRandom()
+    private fun encode(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    fun nonce() = encode(ByteArray(32).also(random::nextBytes))
+
+    fun authorize(login: Login): HttpUrl = login.instance.newBuilder()
+        .encodedPath("/oauth/authorize")
+        .addQueryParameter("client_id", login.client)
+        .addQueryParameter("redirect_uri", REDIRECT)
+        .addQueryParameter("response_type", "code")
+        .addQueryParameter("scope", "api")
+        .addQueryParameter("state", login.state)
+        .addQueryParameter("code_challenge", encode(MessageDigest.getInstance("SHA-256").digest(login.verifier.toByteArray())))
+        .addQueryParameter("code_challenge_method", "S256")
+        .build()
+
+    fun code(callback: String, login: Login, now: Long): String {
+        if (callback.substringBefore('?') != REDIRECT || '#' in callback ||
+            now - login.started !in 0L..600_000L) throw Failure(Problem.CALLBACK)
+        val fields = mutableMapOf<String, String>()
+        fun decode(value: String) = URLDecoder.decode(value, "UTF-8")
+        try {
+            for (field in callback.substringAfter('?', "").split('&')) {
+                val name = decode(field.substringBefore('='))
+                if (fields.put(name, decode(field.substringAfter('=', ""))) != null) throw Failure(Problem.CALLBACK)
+            }
+        } catch (_: IllegalArgumentException) {
+            throw Failure(Problem.CALLBACK)
+        }
+        if (fields["state"] != login.state) throw Failure(Problem.CALLBACK)
+        if ("error" in fields) throw Failure(if (fields["error"] == "invalid_client") Problem.CLIENT else Problem.DENIED)
+        return fields["code"]?.takeIf { it.isNotBlank() } ?: throw Failure(Problem.CALLBACK)
+    }
+}
+
+class Reply(val status: Int, val body: String, val link: String = "")
+fun interface Transport { fun send(request: Request): Reply }
+
+class ApiTransport : Transport {
+    private val http = OkHttpClient.Builder()
+        .followRedirects(false).followSslRedirects(false)
+        .retryOnConnectionFailure(false)
+        .callTimeout(30, TimeUnit.SECONDS).build()
+
+    override fun send(request: Request): Reply {
+        // Registration and code exchange must never be replayed by a transport follow-up.
+        val body = request.body
+        val outbound = if (body == null) request else request.newBuilder()
+            .method(request.method, object : RequestBody() {
+                override fun isOneShot() = true
+                override fun contentType() = body.contentType()
+                override fun contentLength() = body.contentLength()
+                override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
+            }).build()
+        return http.newCall(outbound).execute().use {
+            val source = it.body.source()
+            if (source.request(8L * 1024 * 1024 + 1)) throw IOException()
+            Reply(it.code, source.readUtf8(), it.headers("Link").joinToString(","))
+        }
+    }
+}
+
+class OpenBook(private val transport: Transport, private val now: () -> Long = System::currentTimeMillis) {
+    fun register(instance: HttpUrl): String {
+        val json = JSONObject().put("client_name", "ImagoBook")
+            .put("redirect_uris", JSONArray().put(OAuth.REDIRECT))
+            .put("token_endpoint_auth_method", "none")
+            .put("grant_types", JSONArray().put("authorization_code").put("refresh_token"))
+            .put("response_types", JSONArray().put("code")).put("scope", "api")
+        val response = transport.send(Request.Builder().url(instance.newBuilder().encodedPath("/oauth/register").build())
+            .post(json.toString().toRequestBody("application/json".toMediaType())).build())
+        if (response.status != 201) throw Failure(Problem.SERVER)
+        return JSONObject(response.body).required("client_id")
+    }
+
+    fun exchange(login: Login, code: String) = token(login.instance, login.client, null,
+        FormBody.Builder().add("grant_type", "authorization_code").add("code", code)
+            .add("redirect_uri", OAuth.REDIRECT).add("code_verifier", login.verifier))
+
+    fun refresh(session: Session) = token(session.instance, session.client, session.refresh,
+        FormBody.Builder().add("grant_type", "refresh_token")
+            .add("refresh_token", session.refresh ?: throw Failure(Problem.SESSION)))
+
+    private fun token(instance: HttpUrl, client: String, previous: String?, form: FormBody.Builder): Session {
+        val response = transport.send(Request.Builder().url(instance.newBuilder().encodedPath("/oauth/token").build())
+            .post(form.add("client_id", client).build()).build())
+        if (response.status in listOf(400, 401)) {
+            val error = runCatching { JSONObject(response.body).optString("error") }.getOrNull()
+            throw Failure(if (error == "invalid_client") Problem.CLIENT else Problem.SESSION)
+        }
+        if (response.status != 200) throw Failure(Problem.SERVER)
+        val obj = JSONObject(response.body)
+        val seconds = obj.getLong("expires_in")
+        if (obj.required("token_type") != "Bearer" || seconds !in 1..(Long.MAX_VALUE - now()) / 1000)
+            throw Failure(Problem.SERVER)
+        return Session(instance, client, obj.required("access_token"), obj.text("refresh_token") ?: previous,
+            now() + seconds * 1000)
+    }
+
+    private fun read(url: HttpUrl, session: Session): Reply {
+        val response = transport.send(Request.Builder().url(url)
+            .header("Accept", "application/json").header("Authorization", "Bearer " + session.token).build())
+        when (response.status) {
+            200 -> return response
+            401 -> throw Failure(Problem.SESSION)
+            422 -> throw Failure(Problem.CURSOR)
+            else -> throw Failure(Problem.SERVER)
+        }
+    }
+
+    fun account(session: Session): Author {
+        val url = session.instance.newBuilder().encodedPath("/rest/v1/me").build()
+        return author(JSONObject(read(url, session).body).getJSONObject("myPerson"), full = true)
+    }
+
+    fun page(session: Session, next: HttpUrl?): Page {
+        val url = next?.also { validatePage(it, session.instance) } ?: session.instance.newBuilder()
+            .encodedPath(POSTS).query("engine=timeline&sort=postTimelineAt&direction=desc&limit=20").build()
+        val response = read(url, session)
+        val posts = decodePosts(response.body)
+        return Page(posts, if (posts.isEmpty()) null else continuation(response.link, url, session.instance))
+    }
+}
