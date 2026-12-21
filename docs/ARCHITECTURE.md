@@ -26,3 +26,15 @@ Il riconoscimento di hashtag e menzioni avviene sul testo formattato e conserva 
 Lo stato del follow è condiviso per profilo o hashtag e indipendente dalla disponibilità del feed. Il profilo personale non presenta il comando. Prima della modifica il client rilegge la relazione e si ferma se lo stato è cambiato. Una modifica non confermata richiede una nuova lettura. La disconnessione annulla le operazioni e scarta gli stati della sessione.
 
 `ProfileHeader` allinea i pulsanti di follow e condivisione da 52 dp alla base del ritratto o del simbolo centrale da 88 dp. La barra mantiene il titolo centrato tra il pulsante Indietro e l’account. Il menu dell’account consente di aggiornare il feed e la relazione. I link nel testo conservano le azioni native Compose e usano uno sfondo temporaneo al tocco, al passaggio del puntatore o con il focus.
+
+## Pubblicazione
+
+Il pulsante fotocamera della Home apre una schermata separata. Il feed conserva la posizione e rilascia il video attivo. Il selettore Android fornisce un solo elemento. Per lo scatto e la registrazione l’app di sistema riceve un URI temporaneo tramite `FileProvider`.
+
+In “Nuovo post” la barra con Annulla e Pubblica resta visibile durante lo scorrimento. L’anteprima conserva le proporzioni del contenuto e occupa la larghezza disponibile fino a 720 dp. Didascalia e testo alternativo condividono la cornice del feed. Se il testo alternativo supera i 1000 caratteri, un avviso appare sotto il campo e l’invio si disattiva.
+
+Visibilità e posizione sono raggruppate sotto l’anteprima. ImagoBook chiede il permesso di posizione approssimativa solo attivando “Posizione attuale”. Quando il provider di rete è disabilitato, può usare il GPS con lo stesso permesso. Durante la ricerca si può modificare la bozza o spegnere l’interruttore per annullare la richiesta. In caso di rifiuto, localizzazione disattivata o posizione indisponibile, l’interruttore si spegne e un messaggio accanto al controllo spiega il problema. Si può pubblicare senza aggiungere la città.
+
+`PostComposer` conserva la bozza nel ViewModel e un file temporaneo nella cache privata. L’uscita richiede conferma per le bozze non pubblicate. La chiusura, il cambio di sessione e il nuovo avvio del processo rimuovono i file temporanei. Gli originali della libreria rimangono invariati. Per HEIC/HEIF la copia viene convertita in JPEG con qualità 94 e, se necessario, ridimensionata entro il minore tra 16 megapixel e il limite calcolato dalla memoria disponibile. Gli altri file possono conservare i metadati incorporati.
+
+`OpenBook` verifica i limiti prima di inviare il file in streaming con una sola richiesta multipart. Un 201 resta una conferma anche con corpo illeggibile. Nel caso 202 la ricevuta resta distinta dalla pubblicazione. Il controllo automatico avviene ogni cinque secondi solo con la ricevuta in primo piano e si arresta in caso di errore. È possibile controllare manualmente. Un esito incerto conserva la bozza, avverte del rischio di duplicati e richiede una scelta esplicita prima di consentire un altro invio.

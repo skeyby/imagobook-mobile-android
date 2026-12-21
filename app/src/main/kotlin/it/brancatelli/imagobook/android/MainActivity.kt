@@ -40,6 +40,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class ImagoApplication : android.app.Application(), SingletonImageLoader.Factory {
+    override fun onCreate() {
+        super.onCreate()
+        // Drafts survive Activity recreation, never a new application process.
+        draftFolder().listFiles()?.forEach { it.delete() }
+    }
+
     override fun newImageLoader(context: android.content.Context) = ImageLoader.Builder(context)
         .diskCachePolicy(CachePolicy.DISABLED)
         .build()

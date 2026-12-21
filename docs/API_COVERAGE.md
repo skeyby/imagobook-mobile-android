@@ -8,6 +8,9 @@ Il contratto di riferimento è `../openbook/docs/api/openapi.json`. L’inventar
 | `/oauth/authorize` | Percorso di autorizzazione definito nello schema OAuth. Browser, scope `api`, codice, state casuale e PKCE S256. |
 | `POST /oauth/token` | Scambio del codice o rinnovo in formato form. Il 200 deve contenere un Bearer valido con scadenza. Conserva il refresh token precedente se il rinnovo non ne restituisce uno nuovo. |
 | `GET /rest/v1/me` | Identità dal campo `myPerson`. Il menu consente di aggiornare anche se il profilo non è disponibile. |
+| `GET /rest/v1/instance` | Prima di ogni invio legge i quattro valori di `instanceUploadLimits`. Verifica numero, dimensione del singolo allegato, disponibilità del video e lunghezza del multipart completo. Limiti mancanti o non validi bloccano l’invio. |
+| `POST /rest/v1/posts` | Multipart con parte JSON `post` senza nome file e un solo file `attachment1`. Didascalia anche vuota, visibilità esplicita, eventuali testo alternativo e coordinate. Il 201 conferma la pubblicazione, il 202 conferma solo la presa in carico. Nessuna ripetizione automatica. |
+| `GET /rest/v1/postPublication/{postPublicationId}` | Controllo manuale e periodico a ricevuta aperta. Ricostruisce l’URL sull’istanza autenticata e verifica l’ID restituito. Un errore di lettura conserva la ricevuta. Solo lo stato `failed` riabilita la bozza dopo il 202. |
 | `GET /rest/v1/posts` | Timeline personale con `engine=timeline`, `sort=postTimelineAt`, `direction=desc` e `limit=20`. Segue i link verificati e conserva i cursori originali. |
 | `GET /rest/v1/persons/{personId}` | Profilo dell’autore o del proprio account identificato da `/me`. Verifica l’identificativo restituito. |
 | `GET /rest/v1/persons/{personId}/posts` | Post e rilanci visibili sull’istanza, ordinati per `postTimelineAt` decrescente. Richiede `after` e `afterAt` nelle continuazioni. Rifiuta `engine`, `limit` e cambi di profilo. |
@@ -24,4 +27,4 @@ Un 401 sulle letture richiede un nuovo accesso. Un errore `invalid_client` inval
 
 Le letture e i Mi piace richiedono JSON e accettano anche `application/problem+json`. In caso di errore HTTP nel dettaglio o nelle reazioni, il messaggio include il codice di risposta. Il 429 segnala troppe richieste e il 503 indica indisponibilità temporanea. La verifica del Mi piace esegue soltanto una lettura, anche dopo un errore temporaneo.
 
-Le modifiche OpenBook fino a `740f20ed` aggiungono messaggistica, conversazioni e informazioni nelle notifiche. Non cambiano gli schemi usati dai flussi sopra. Il client Android non invoca le nuove operazioni.
+La revisione OpenBook `13d74892` aggiunge `postGenerator` facoltativo a `NewPost` e `Post`. Come il client iOS di riferimento, Android lo omette in creazione e tollera la sua presenza nelle letture. Gli esempi di istanza, creazione, accettazione e stato della pubblicazione provengono da OpenAPI.

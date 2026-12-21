@@ -68,10 +68,13 @@ class ImagoModel(
     private val followJobs = mutableMapOf<FollowTarget, Job>()
     private var reactionRevision = 0L
     private var task: Job? = null
+    internal val composer = PostComposer(app, viewModelScope, worker, api, ::credentials,
+        { state.value.connected && state.value.key == 0 }, ::disconnect, { load(true) })
 
     fun reaction(post: Post) = reactions[post.id] ?: Reaction(post)
 
     private fun resetBrowsing() {
+        composer.reset()
         history.clear()
         writes.values.forEach { it.cancel() }
         writes.clear()
@@ -80,6 +83,11 @@ class ImagoModel(
         followJobs.clear()
         follows.clear()
         reactionRevision++
+    }
+
+    override fun onCleared() {
+        composer.reset()
+        super.onCleared()
     }
 
     private fun runWork(action: (Job) -> Screen) {

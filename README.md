@@ -29,7 +29,10 @@ Connected tests need a dedicated running emulator. They use simulated API respon
 - Follow profiles or hashtags. Pending profile requests can be withdrawn. Unfollowing and withdrawal require confirmation and a fresh status check.
 - On profiles and hashtags, the follow control sits to the left of the portrait or hash symbol. The share control on the right opens the system share sheet. Tap the account avatar in the top bar to refresh the feed or sign out locally.
 
-Comment creation, fullscreen video and publishing remain future work.
+- Select the camera at the bottom of Home to take a photo, record a video or pick one item from the system library. Preview it and add a caption, alternative text and an audience. The default is public. Approximate location is optional and off by default. Existing files can contain location metadata.
+- Imported HEIC/HEIF photos are converted to JPEG copies. Drafts are temporary. Keep the receipt open to monitor video processing or check your profile later. If delivery is uncertain, check for duplicates before submitting again.
+
+Comment creation, fullscreen video and publishing multiple attachments remain future work.
 
 See [product decisions](docs/KICKOFF.md), [architecture](docs/ARCHITECTURE.md), [API coverage](docs/API_COVERAGE.md) and [agent guidelines](AGENTS.md).
 

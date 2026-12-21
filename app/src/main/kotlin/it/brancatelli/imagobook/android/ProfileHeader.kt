@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-private fun CircleFrame(diameter: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun CircleFrame(diameter: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val fill = remember(dark) {
         Brush.verticalGradient(if (dark) listOf(Color(0xff3d3d3d), Color(0xff2b2b2b))

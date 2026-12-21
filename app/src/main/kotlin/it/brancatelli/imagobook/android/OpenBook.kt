@@ -72,7 +72,7 @@ object OAuth {
     }
 }
 
-class Reply(val status: Int, val body: String, val link: String = "")
+class Reply(val status: Int, val body: String, val link: String = "", val location: String? = null)
 fun interface Transport { fun send(request: Request): Reply }
 
 class ApiTransport : Transport {
@@ -91,10 +91,21 @@ class ApiTransport : Transport {
                 override fun contentLength() = body.contentLength()
                 override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
             }).build()
-        return http.newCall(outbound).execute().use {
-            val source = it.body.source()
-            if (source.request(8L * 1024 * 1024 + 1)) throw IOException()
-            Reply(it.code, source.readUtf8(), it.headers("Link").joinToString(","))
+        val publication = request.method == "POST" && request.url.encodedPath == POSTS
+        val call = http.newCall(outbound)
+        if (publication) call.timeout().timeout(10, TimeUnit.MINUTES)
+        return call.execute().use { response ->
+            // Once received, a creation status is definitive even if the body is truncated.
+            if (publication && response.code == 201) return@use Reply(201, "")
+            val body = try {
+                val source = response.body.source()
+                if (source.request(8L * 1024 * 1024 + 1)) throw IOException()
+                source.readUtf8()
+            } catch (e: IOException) {
+                if (!publication || response.code != 202) throw e
+                ""
+            }
+            Reply(response.code, body, response.headers("Link").joinToString(","), response.header("Location"))
         }
     }
 }
@@ -151,6 +162,54 @@ class OpenBook(private val transport: Transport, private val now: () -> Long = S
             else -> Problem.SERVER
         }
         throw Failure(problem, response.status)
+    }
+
+    fun submit(session: Session, draft: Draft, beforeUpload: () -> Unit): Publication {
+        val info = read(session.instance.resolve("/rest/v1/instance")!!, session)
+        val limits = JSONObject(info.body).getJSONObject("instanceUploadLimits")
+        val upload = draft.multipart(limits)
+        val request = authenticated(session.instance.resolve(POSTS)!!, session).post(upload).build()
+        beforeUpload()
+        val response = try {
+            transport.send(request)
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return Publication.Uncertain
+        }
+        return when (response.status) {
+            201 -> Publication.Published
+            202 -> Publication.Accepted(response.monitorId(session.instance))
+            401 -> throw Failure(Problem.SESSION)
+            400, 403, 413, 415, 422, 429 -> {
+                val code = runCatching { JSONObject(response.body).text("code") }.getOrNull()
+                throw UploadError(when {
+                    response.status == 403 && code == "emailVerificationRequired" -> UploadIssue.EMAIL
+                    response.status == 413 -> UploadIssue.TOO_LARGE
+                    response.status == 429 -> UploadIssue.RATE
+                    else -> UploadIssue.REFUSED
+                }, response.status)
+            }
+            else -> Publication.Uncertain
+        }
+    }
+
+    fun publication(session: Session, id: String): Publication {
+        val expected = checkedId(id)
+        val url = session.instance.resolve(PUBLICATIONS + expected)!!
+        val result = JSONObject(read(url, session).body)
+        val status = result.required("postPublicationStatus")
+        if (result.id("postPublicationId") != expected || !result.has("postId")) throw Failure(Problem.SERVER)
+        if (!result.isNull("postId")) {
+            if (status != "published") throw Failure(Problem.SERVER)
+            result.id("postId")
+        }
+        return when (status) {
+            "pending", "processing" -> Publication.Accepted(expected)
+            "published" -> Publication.Published
+            "failed" -> throw UploadError(UploadIssue.PROCESSING)
+            else -> throw Failure(Problem.SERVER)
+        }
     }
 
     fun account(session: Session): Author {

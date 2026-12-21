@@ -58,7 +58,9 @@ fun Browse(state: Screen, model: ImagoModel) {
     BackHandler(enabled = state.key != 0, onBack = ::back)
     val ink = if (isSystemInDarkTheme()) Color.White else Color(0xff171717)
     CompositionLocalProvider(LocalContentColor provides ink) {
-        holder.SaveableStateProvider(state.key) {
+        val compose = model.composer.state
+        if (compose != null) ComposePost(compose, model.composer)
+        else holder.SaveableStateProvider(state.key) {
             Home(state, model, ::back)
         }
     }
@@ -104,7 +106,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
         }
     }
     val foreground = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value == Lifecycle.State.RESUMED
-    val background = if (isSystemInDarkTheme()) Color(0xff141414) else Color(0xfff0f0f0)
+    val background = feedBackground()
     val gap = with(LocalDensity.current) { 5.toDp() }
     var lastRevision by rememberSaveable { mutableIntStateOf(state.revision) }
     LaunchedEffect(state.revision) {
@@ -134,7 +136,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
         if (!home) NavigationBar(state, back, accountMenu)
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().nestedScroll(scroll), state = list,
-                contentPadding = PaddingValues(top = if (home) 72.dp else 0.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(top = if (home) 72.dp else 0.dp, bottom = if (home) 100.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(gap)) {
                 val tag = state.social as? SocialLink.Tag
                 if (state.profile != null || tag != null) item {
@@ -177,6 +179,11 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                 }
             }
             if (home) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { accountMenu() }
+            if (home) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)) {
+                CircleFrame(88.dp, Modifier.clickable(role = Role.Button, onClick = model.composer::open)) {
+                    Icon(painterResource(R.drawable.camera), stringResource(R.string.create_post))
+                }
+            }
         }
     }
 }
@@ -326,11 +333,17 @@ fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, de
 }
 
 @Composable
-private fun Modifier.captionFrame(edge: Color): Modifier {
+internal fun feedBackground() = if (isSystemInDarkTheme()) Color(0xff141414) else Color(0xfff0f0f0)
+
+@Composable
+internal fun captionPaper() = if (isSystemInDarkTheme()) Color(0xff1f1f1f) else Color(0xfffefefe)
+
+@Composable
+internal fun Modifier.captionFrame(edge: Color, inset: Dp = 9.dp, bottom: Dp = 6.dp): Modifier {
     val radius = 6.dp
-    return padding(horizontal = 9.dp).padding(bottom = 6.dp)
+    return padding(horizontal = inset).padding(bottom = bottom)
         .fillMaxWidth().clip(RoundedCornerShape(bottomStart = radius, bottomEnd = radius))
-        .background(if (isSystemInDarkTheme()) Color(0xff1f1f1f) else Color(0xfffefefe))
+        .background(captionPaper())
         .drawWithContent {
             drawContent()
             val r = radius.toPx()

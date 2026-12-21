@@ -26,6 +26,10 @@ if args.record:
     fixtures = ROOT / 'app/src/test/resources/fixtures'
     fixtures.mkdir(parents=True, exist_ok=True)
     examples = {
+        'instance': spec['components']['schemas']['Instance']['example'],
+        'post-created': spec['paths']['/posts']['post']['responses']['201']['content']['application/json']['example'],
+        'post-accepted': spec['paths']['/posts']['post']['responses']['202']['content']['application/json']['example'],
+        'publication': spec['components']['schemas']['PostPublication']['example'],
         'person': spec['components']['schemas']['Person']['examples'][0],
         'posts-timeline': spec['paths']['/posts']['get']['responses']['200']['content']['application/json']['examples']['timeline']['value'],
         'person-posts': spec['paths']['/persons/{personId}/posts']['get']['responses']['200']['content']['application/json']['example'],

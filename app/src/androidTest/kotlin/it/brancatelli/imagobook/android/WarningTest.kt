@@ -92,7 +92,10 @@ class WarningTest {
         Assume.assumeTrue(Build.VERSION.SDK_INT >= 31)
         val caption = "Prima riga\nSeconda riga\n#Foto #Natura"
         val remote = warned.copy(content = caption, attachments = listOf(photo.copy(preview = photo.url)))
-        ui.runOnIdle { posts.value = listOf(remote, posts.value.first()) }
+        // A retained key at index 1 would anchor the lazy list to the second row
+        // and put the first row's hide button behind the floating Home header.
+        ui.runOnIdle { posts.value = listOf(remote, posts.value.first().copy(id = "next")) }
+        ui.onNode(list).performScrollToIndex(0)
         val next = ui.onNodeWithContentDescription("Foto 0")
         val hidden = ui.onNode(cover)
         val shown = ui.onNodeWithContentDescription("Foto protetta")
@@ -108,7 +111,7 @@ class WarningTest {
             ui.onNodeWithText(caption).assertIsDisplayed()
             assertEquals(frame, shown.fetchSemanticsNode().boundsInRoot)
             assertEquals(top, next.fetchSemanticsNode().boundsInRoot.top, 0f)
-            ui.onNodeWithText("Nascondi contenuto").performClick()
+            ui.onNodeWithText("Nascondi contenuto").assertIsDisplayed().performTouchInput { click() }
             assertEquals(frame, hidden.fetchSemanticsNode().boundsInRoot)
             assertEquals(top, next.fetchSemanticsNode().boundsInRoot.top, 0f)
         }
