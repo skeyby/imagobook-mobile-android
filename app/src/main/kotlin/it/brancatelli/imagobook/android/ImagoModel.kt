@@ -32,11 +32,18 @@ data class Screen(
     val revision: Int = 0,
     val key: Int = 0,
     val personId: String? = null,
+    val social: SocialLink? = null,
     val profile: Profile? = null,
     val detail: Detail? = null,
     val reader: Timeline = Timeline(),
     val retryReset: Boolean = false
-)
+) {
+    val followTarget: FollowTarget? get() = when {
+        social is SocialLink.Tag -> FollowTarget.Hashtag(social)
+        profile != null && account != null && account.id != profile.author.id -> FollowTarget.Person(profile.author.id)
+        else -> null
+    }
+}
 
 class ImagoModel(
     app: Application,
@@ -57,6 +64,8 @@ class ImagoModel(
     private var screenNumber = 0
     private val reactions = mutableStateMapOf<String, Reaction>()
     private val writes = mutableMapOf<String, Job>()
+    private val follows = mutableStateMapOf<FollowTarget, FollowState>()
+    private val followJobs = mutableMapOf<FollowTarget, Job>()
     private var reactionRevision = 0L
     private var task: Job? = null
 
@@ -67,6 +76,9 @@ class ImagoModel(
         writes.values.forEach { it.cancel() }
         writes.clear()
         reactions.clear()
+        followJobs.values.forEach { it.cancel() }
+        followJobs.clear()
+        follows.clear()
         reactionRevision++
     }
 
@@ -210,11 +222,19 @@ class ImagoModel(
         }
         state.value = current.copy(retryReset = reset)
         runWork { active ->
-            val personId = current.personId
-            val profile = if (personId != null && (reset || current.profile == null)) {
-                api.profile(credentials(), personId)
-            } else current.profile
-            val account = if (personId == null && (reset || current.account == null)) {
+            val profile = when {
+                !reset && current.profile != null -> current.profile
+                current.profile != null -> api.profile(credentials(), current.profile.author.id, current.social as? SocialLink.Mention)
+                current.social is SocialLink.Mention -> api.resolve(credentials(), current.social) { active.ensureActive() }
+                current.personId != null -> api.profile(credentials(), current.personId)
+                else -> null
+            }
+            val source = when {
+                current.social is SocialLink.Tag -> Source.Hashtag(current.social)
+                profile != null -> Source.Person(profile.author.id)
+                else -> Source.Home
+            }
+            val account = if (source == Source.Home && (reset || current.account == null)) {
                 val auth = credentials()
                 try { api.account(auth) }
                 catch (e: Failure) {
@@ -226,7 +246,7 @@ class ImagoModel(
             val posts = try {
                 reader.load {
                     active.ensureActive()
-                    api.page(credentials(), it, personId)
+                    api.page(credentials(), it, source)
                 }
             } catch (e: Exception) {
                 active.ensureActive()
@@ -252,13 +272,20 @@ class ImagoModel(
         if (!current.connected) return
         task?.cancel()
         history.addLast(current.copy(loading = false))
-        state.value = destination.copy(instance = current.instance, connected = true, starting = false,
+        state.value = destination.copy(instance = current.instance, account = current.account, connected = true, starting = false,
             key = ++screenNumber, more = true)
         load(false)
     }
 
     fun profile(author: Author) {
-        if (state.value.personId != author.id) open(Screen(personId = author.id))
+        if (state.value.profile?.author?.id != author.id) open(Screen(personId = author.id))
+    }
+
+    fun navigate(link: SocialLink) {
+        val current = state.value
+        if (current.social == link) return
+        if (link is SocialLink.Mention && current.profile?.handle?.lowercase() == link.handle.lowercase()) return
+        open(Screen(social = link))
     }
 
     fun detail(post: Post, selectedId: String) = open(Screen(detail = Detail(post, selectedId)))
@@ -298,6 +325,41 @@ class ImagoModel(
         val current = state.value
         val invalid = current.error in listOf(Problem.CURSOR, Problem.FORBIDDEN, Problem.UNAVAILABLE)
         load(current.retryReset || invalid, retry = true)
+    }
+
+    fun followState(target: FollowTarget) = follows[target]
+
+    fun follow(target: FollowTarget, expected: FollowStatus? = null) {
+        val current = state.value
+        if (!current.connected || current.followTarget != target || target in followJobs) return
+        if (expected != null && follows[target]?.status != expected) return
+        follows[target] = FollowState(status = follows[target]?.status, busy = true)
+        followJobs[target] = viewModelScope.launch {
+            val updated = try {
+                withContext(worker) {
+                    val auth = credentials()
+                    ensureActive()
+                    api.updateFollow(auth, target, expected) { ensureActive() }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is Failure && e.problem in listOf(Problem.SESSION, Problem.CLIENT, Problem.STORAGE)) {
+                    disconnect(e.problem)
+                    return@launch
+                }
+                val code = (e as? Failure)?.status
+                val issue = when {
+                    expected == null && code in listOf(404, 405, 501) -> FollowIssue.UNAVAILABLE
+                    expected == null -> FollowIssue.READ
+                    code == 422 || code == 403 -> FollowIssue.REFUSED
+                    else -> FollowIssue.UNCONFIRMED
+                }
+                FollowState(issue = issue, httpStatus = code)
+            }
+            followJobs.remove(target)
+            follows[target] = updated
+        }
     }
 
     fun react(post: Post, readOnly: Boolean = false) {

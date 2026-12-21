@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -43,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.max
 
 @Composable
@@ -53,8 +56,11 @@ fun Browse(state: Screen, model: ImagoModel) {
         model.back()
     }
     BackHandler(enabled = state.key != 0, onBack = ::back)
-    holder.SaveableStateProvider(state.key) {
-        Home(state, model, ::back)
+    val ink = if (isSystemInDarkTheme()) Color.White else Color(0xff171717)
+    CompositionLocalProvider(LocalContentColor provides ink) {
+        holder.SaveableStateProvider(state.key) {
+            Home(state, model, ::back)
+        }
     }
 }
 
@@ -62,6 +68,10 @@ fun Browse(state: Screen, model: ImagoModel) {
 fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
     val home = state.key == 0
     val detail = state.detail
+    val target = state.followTarget
+    LaunchedEffect(target) {
+        if (target != null) model.follow(target)
+    }
     val thread = remember(detail?.discussion) { detail?.discussion?.rows().orEmpty() }
     val posts = if (detail == null) state.posts else listOfNotNull(detail.post)
     val list = rememberLazyListState()
@@ -94,7 +104,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
         }
     }
     val foreground = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value == Lifecycle.State.RESUMED
-    val background = if (isSystemInDarkTheme()) Color(0xff222225) else Color(0xffeeeeef)
+    val background = if (isSystemInDarkTheme()) Color(0xff141414) else Color(0xfff0f0f0)
     val gap = with(LocalDensity.current) { 5.toDp() }
     var lastRevision by rememberSaveable { mutableIntStateOf(state.revision) }
     LaunchedEffect(state.revision) {
@@ -114,13 +124,22 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
         if (state.more && !state.loading && state.error == null &&
             (nearEnd || (detail?.readable == true && thread.isEmpty()))) model.load(false)
     }
+    val accountMenu: @Composable () -> Unit = {
+        AccountMenu(state, model, menu, { menu = it }) {
+            model.load(true)
+            if (target != null) model.follow(target)
+        }
+    }
     Column(Modifier.fillMaxSize().background(background).safeDrawingPadding()) {
-        if (!home) NavigationBar(state, back) { model.load(true) }
+        if (!home) NavigationBar(state, back, accountMenu)
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize().nestedScroll(scroll),
+            LazyColumn(Modifier.fillMaxSize().nestedScroll(scroll), state = list,
                 contentPadding = PaddingValues(top = if (home) 72.dp else 0.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(gap)) {
-                state.profile?.let { profile -> item { ProfileHeader(profile) } }
+                val tag = state.social as? SocialLink.Tag
+                if (state.profile != null || tag != null) item {
+                    ProfileHeader(state.profile, tag, target, model)
+                }
                 items(posts, key = { it.id }) { post ->
                     PostRow(post, post.id in visible, foreground && center == post.id && !menu, model, detail)
                 }
@@ -129,19 +148,23 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                         Text(stringResource(R.string.comments), Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             style = MaterialTheme.typography.titleMedium)
                     }
-                    items(thread, key = { "comment-" + it.comment.id }) { CommentRow(it, model::profile) }
+                    items(thread, key = { "comment-" + it.comment.id }) { CommentRow(it, model::profile, model::navigate) }
                 }
                 item {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         when {
                             state.loading -> CircularProgressIndicator()
                             state.error != null -> {
-                                Text(state.error.message(state.errorStatus))
+                                if (state.social is SocialLink.Mention && state.profile == null && state.error == Problem.UNAVAILABLE)
+                                    Text(stringResource(R.string.mention_missing, state.social.handle))
+                                else Text(state.error.message(state.errorStatus))
                                 TextButton(onClick = model::retry) {
                                     Text(stringResource(if (state.error == Problem.CURSOR) R.string.restart else R.string.retry))
                                 }
                             }
                             detail?.readable == true && thread.isEmpty() && !state.more -> Text(stringResource(R.string.no_comments))
+                            state.social is SocialLink.Tag && posts.isEmpty() && !state.more ->
+                                Text(stringResource(R.string.tag_empty, state.social.title))
                             detail == null && posts.isEmpty() && !state.more ->
                                 Text(stringResource(if (home) R.string.empty else R.string.profile_empty))
                         }
@@ -153,28 +176,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                     Image(painterResource(R.drawable.signature), stringResource(R.string.home), Modifier.height(56.dp))
                 }
             }
-            if (home) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) {
-                val account = state.account
-                val accountLabel = stringResource(R.string.account)
-                IconButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = accountLabel }.background(MaterialTheme.colorScheme.surface, CircleShape)) {
-                    Text(account?.name?.take(1) ?: "⋮")
-                    if (account?.avatar != null) AsyncImage(account.avatar, null,
-                        Modifier.size(42.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(account?.name ?: stringResource(R.string.account_missing),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
-                        leadingIcon = { account?.let { Avatar(it, 32.dp) } },
-                        enabled = account != null,
-                        onClick = { menu = false; account?.let(model::profile) }
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(text = { Text(stringResource(R.string.refresh)) },
-                        onClick = { menu = false; model.load(true) }, enabled = !state.loading)
-                    DropdownMenuItem(text = { Text(stringResource(R.string.logout)) }, onClick = { model.disconnect() })
-                }
-            }
+            if (home) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { accountMenu() }
         }
     }
 }
@@ -197,26 +199,41 @@ fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, de
     val pager = rememberPagerState(initialPage = initial) { post.visuals.size }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    var height by remember { mutableIntStateOf(0) }
-    val edge = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSystemInDarkTheme()) .26f else .14f)
+    val first = post.visuals.firstOrNull()
+    val firstAspect = remember(first) { mutableFloatStateOf(first?.aspect ?: 1f) }
+    var height by remember(post.id, post.content, post.warning, post.attachments, density) { mutableIntStateOf(0) }
+    val text = post.content.ifBlank { stringResource(R.string.open_post) }
+    val edge = LocalContentColor.current.copy(alpha = .2f)
     val shape = RoundedCornerShape(4.dp)
     val frame = Modifier.fillMaxWidth().clip(shape).border(Dp.Hairline, edge, shape)
     if (covered) {
-        val first = post.visuals.firstOrNull()
-        val size = if (height > 0) Modifier.height(with(density) { height.toDp() })
-            else Modifier.aspectRatio((first?.aspect ?: 1f).coerceIn(.6f, 1.6f))
-        Box(frame.then(size).background(Color.DarkGray).clickable(
-            role = androidx.compose.ui.semantics.Role.Button, onClick = { reveal(true) }),
-            contentAlignment = Alignment.Center) {
-            if (Build.VERSION.SDK_INT >= 31 && first?.safePreview != null) {
-                AsyncImage(first.safePreview, null, Modifier.matchParentSize().blur(36.dp), contentScale = ContentScale.Crop)
+        // A re-covered row may have been displaying another page of the carousel.
+        val row = if (height > 0) Modifier.height(with(density) { height.toDp() }) else Modifier
+        Column(row) {
+            val size = if (height > 0) Modifier.weight(1f) else Modifier
+            Box(frame.then(size).background(Color.DarkGray).clickable(
+                role = androidx.compose.ui.semantics.Role.Button, onClick = { reveal(true) }),
+                contentAlignment = Alignment.Center) {
+                // Leave room for long warnings and large text even on panoramic media.
+                Spacer(Modifier.fillMaxWidth().aspectRatio(firstAspect.floatValue))
+                if (Build.VERSION.SDK_INT >= 31 && first?.safePreview != null) {
+                    AsyncImage(first.safePreview, null, Modifier.matchParentSize().blur(36.dp),
+                        contentScale = ContentScale.Crop, onSuccess = { result ->
+                            if (height == 0 && (first.width == null || first.height == null || first.safePreview == first.url)) {
+                                val image = result.result.image
+                                if (image.width > 0 && image.height > 0)
+                                    firstAspect.floatValue = image.width.toFloat() / image.height
+                            }
+                        })
+                }
+                Box(Modifier.matchParentSize().background(shade))
+                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(post.warning ?: stringResource(R.string.cw), color = Color.White,
+                        maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.reveal), Modifier.padding(top = 10.dp), color = Color.White)
+                }
             }
-            Box(Modifier.matchParentSize().background(shade))
-            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(post.warning ?: stringResource(R.string.cw), color = Color.White,
-                    maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.reveal), Modifier.padding(top = 10.dp), color = Color.White)
-            }
+            if (!inDetail) MaskedCaption(text, edge)
         }
         return
     }
@@ -233,9 +250,10 @@ fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, de
                 val media = post.visuals[index]
                 key(media) {
                     val toggle: () -> Unit = { model.react(post) }
+                    val aspect = if (index == 0) firstAspect else remember { mutableFloatStateOf(media.aspect) }
                     if (media.video && active && mediaVisible && index == pager.settledPage) {
-                        Video(media, reaction, toggle) { controls = it }
-                    } else Photo(media, reaction, toggle)
+                        Video(media, aspect, reaction, toggle) { controls = it }
+                    } else Photo(media, aspect, reaction, toggle)
                 }
             }
             if (!controls) Row(Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(.77f),
@@ -285,32 +303,13 @@ fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, de
                 style = MaterialTheme.typography.titleMedium)
         }
         if (!inDetail || post.content.isNotBlank()) {
-            val radius = 6.dp
-            val appendix = Modifier.padding(horizontal = 9.dp).padding(bottom = 6.dp)
-                .fillMaxWidth().clip(RoundedCornerShape(bottomStart = radius, bottomEnd = radius))
-                .background(MaterialTheme.colorScheme.surface)
-                .drawWithContent {
-                    drawContent()
-                    val r = radius.toPx()
-                    val w = size.width - .5f
-                    val h = size.height - .5f
-                    val outline = Path().apply {
-                        moveTo(.5f, 0f)
-                        lineTo(.5f, h - r)
-                        quadraticTo(.5f, h, r, h)
-                        lineTo(w - r, h)
-                        quadraticTo(w, h, w, h - r)
-                        lineTo(w, 0f)
-                    }
-                    drawPath(outline, edge, style = Stroke(1f))
-                }
-            val text = post.content.ifBlank { stringResource(R.string.open_post) }
+            val appendix = Modifier.captionFrame(edge)
             if (inDetail) {
                 SelectionContainer {
-                    RichText(text, appendix.padding(horizontal = 12.dp, vertical = 8.dp), small = true)
+                    RichText(text, model::navigate, appendix.padding(horizontal = 12.dp, vertical = 8.dp), small = true)
                 }
             } else {
-                RichText(text, appendix.clickable(onClickLabel = stringResource(R.string.open_post)) {
+                RichText(text, model::navigate, appendix.clickable(onClickLabel = stringResource(R.string.open_post)) {
                     model.detail(post, post.visuals.getOrNull(pager.currentPage)?.id.orEmpty())
                 }.padding(horizontal = 12.dp, vertical = 8.dp), small = true, preview = true)
             }
@@ -324,4 +323,50 @@ fun PostRow(post: Post, visible: Boolean, active: Boolean, model: ImagoModel, de
         }
         ReactionFeedback(reaction) { model.react(post, readOnly = true) }
     }
+}
+
+@Composable
+private fun Modifier.captionFrame(edge: Color): Modifier {
+    val radius = 6.dp
+    return padding(horizontal = 9.dp).padding(bottom = 6.dp)
+        .fillMaxWidth().clip(RoundedCornerShape(bottomStart = radius, bottomEnd = radius))
+        .background(if (isSystemInDarkTheme()) Color(0xff1f1f1f) else Color(0xfffefefe))
+        .drawWithContent {
+            drawContent()
+            val r = radius.toPx()
+            val w = size.width - .5f
+            val h = size.height - .5f
+            val outline = Path().apply {
+                moveTo(.5f, 0f)
+                lineTo(.5f, h - r)
+                quadraticTo(.5f, h, r, h)
+                lineTo(w - r, h)
+                quadraticTo(w, h, w, h - r)
+                lineTo(w, 0f)
+            }
+            drawPath(outline, edge, style = Stroke(1f))
+        }
+}
+
+// Measure the same three-line appendix without composing protected text, links or semantics.
+@Composable
+private fun MaskedCaption(source: String, edge: Color) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodySmall
+    val text = remember(source) { markdown(source, Color.Unspecified, preview = true) {} }
+    Spacer(Modifier.captionFrame(edge).padding(horizontal = 12.dp, vertical = 8.dp)
+        .layout { measurable, constraints ->
+            val result = measurer.measure(text, style, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                constraints = constraints)
+            val space = measurable.measure(constraints.copy(minHeight = result.size.height))
+            layout(space.width, space.height) { space.place(0, 0) }
+        }
+        .drawBehind {
+            val lines = (size.height / style.lineHeight.toPx()).roundToInt().coerceIn(1, 3)
+            val step = size.height / lines
+            repeat(lines) { i ->
+                val y = step * (i + .5f)
+                drawLine(edge.copy(alpha = .09f), Offset(0f, y), Offset(size.width * .72f, y), 5.dp.toPx())
+            }
+        })
 }

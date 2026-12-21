@@ -6,46 +6,77 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import java.util.BitSet
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.commonmark.node.*
 import org.commonmark.parser.Parser
 
 private val parser = Parser.builder().build()
 
+// Let a link read like the surrounding text while keeping touch and keyboard feedback.
+fun inlineLinkStyles(color: Color) = TextLinkStyles(
+    style = SpanStyle(color = color, textDecoration = TextDecoration.None),
+    pressedStyle = SpanStyle(background = color.copy(alpha = .16f)),
+    focusedStyle = SpanStyle(background = color.copy(alpha = .12f)),
+    hoveredStyle = SpanStyle(background = color.copy(alpha = .08f))
+)
+
 // Render Markdown as native text. Never interpret HTML or fetch a Markdown image.
-fun markdown(source: String, color: Color, preview: Boolean): AnnotatedString = buildAnnotatedString {
+fun markdown(source: String, color: Color, preview: Boolean, navigate: (SocialLink) -> Unit): AnnotatedString = buildAnnotatedString {
+    val excluded = BitSet()
+    val authored = mutableMapOf<IntRange, String>()
+    val styles = inlineLinkStyles(color)
     fun render(node: Node, depth: Int, linked: Boolean) {
         if (depth > 64) return
         val before = length
         val style = when (node) {
             is org.commonmark.node.Text -> { append(node.literal); return }
-            is Code -> { withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(node.literal) }; return }
+            is Code -> { append(node.literal); SpanStyle(fontFamily = FontFamily.Monospace) }
             is SoftLineBreak, is HardLineBreak -> { append('\n'); return }
             is HtmlInline -> { append(node.literal); return }
             is HtmlBlock -> { append(node.literal); return }
-            is FencedCodeBlock -> { withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(node.literal) }; return }
-            is IndentedCodeBlock -> { withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(node.literal) }; return }
+            is FencedCodeBlock -> { append(node.literal); SpanStyle(fontFamily = FontFamily.Monospace) }
+            is IndentedCodeBlock -> { append(node.literal); SpanStyle(fontFamily = FontFamily.Monospace) }
             is StrongEmphasis, is Heading -> SpanStyle(fontWeight = FontWeight.Bold)
             is Emphasis -> SpanStyle(fontStyle = FontStyle.Italic)
             is ListItem -> { append("• "); null }
             else -> null
         }
-        val url = if (preview || linked) null else when (node) {
-            is Link -> mediaUrl(node.destination)
-            is Image -> mediaUrl(node.destination)
+        val destination = when (node) {
+            is Link -> node.destination
+            is Image -> node.destination
             else -> null
         }
         var child = node.firstChild
         while (child != null) {
-            render(child, depth + 1, linked || url != null)
+            render(child, depth + 1, linked || destination != null)
             child = child.next
         }
         if (node is Image && length == before) append(node.destination)
         if (length > before) {
             if (style != null) addStyle(style, before, length)
-            if (url != null) addLink(LinkAnnotation.Url(url,
-                TextLinkStyles(style = SpanStyle(color = color, textDecoration = TextDecoration.Underline))), before, length)
+            if (node is Code || node is FencedCodeBlock || node is IndentedCodeBlock || node is Image)
+                excluded.set(before, length)
+            if (!linked && destination != null) authored[before until length] = destination
         }
         if (node is Block && node.next != null && length > 0 && node !is FencedCodeBlock && node !is IndentedCodeBlock) append('\n')
     }
     render(parser.parse(source), 0, false)
+    val plain = toAnnotatedString().text
+    val linked = BitSet()
+    for (range in authored.keys) linked.set(range.first, range.last + 1)
+    for ((range, link) in socialLinks(plain)) {
+        if (excluded.nextSetBit(range.first) in range) continue
+        if (linked.nextSetBit(range.first) in range) {
+            // Only a Markdown link labelled with exactly one hashtag can become an internal link.
+            val url = authored[range]?.toHttpUrlOrNull() ?: continue
+            if (link !is SocialLink.Tag || url.username.isNotEmpty() || url.password.isNotEmpty()) continue
+            authored.remove(range)
+        }
+        addLink(LinkAnnotation.Clickable(plain.substring(range), styles) { navigate(link) }, range.first, range.last + 1)
+    }
+    if (!preview) for ((range, raw) in authored) {
+        val url = mediaUrl(raw) ?: continue
+        addLink(LinkAnnotation.Url(url, styles), range.first, range.last + 1)
+    }
 }

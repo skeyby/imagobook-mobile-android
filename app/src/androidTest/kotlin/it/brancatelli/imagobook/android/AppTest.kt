@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -14,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -155,6 +157,36 @@ class AppTest {
         ui.onNodeWithContentDescription("Account").performClick()
         ui.onNodeWithText("Utente di prova").assertExists()
         assertEquals(2, pages)
+        store.clear()
+    }
+
+    @Test fun homeWaitsForScrollingBeforeLoadingNextPage() {
+        val id = "01900000-0000-7000-8000-000000000001"
+        val posts = (1..12).joinToString(prefix = "[", postfix = "]") { n ->
+            """{"postId":"${id.dropLast(2)}${n.toString().padStart(2,'0')}","postContent":"Foto $n",
+                "postAuthor":{"personId":"$id","personUsername":"alex"},"postCW":true,
+                "postCWText":"Avviso $n","postMyInteractions":{"postLiked":false},
+                "postAttachments":[{"mediaId":"$id","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/a"}]}"""
+        }
+        val pages = AtomicInteger()
+        store.save(Session(base, "public", "dummy", null, Long.MAX_VALUE))
+        val model = ImagoModel(app, store, OpenBook(Transport {
+            when (it.url.encodedPath) {
+                "/rest/v1/me" -> Reply(200, """{"myPerson":{"personId":"$id","personUsername":"me","personProfile":{}}}""")
+                POSTS -> if (pages.incrementAndGet() == 1) Reply(200, posts,
+                    "<$POSTS?after=$id&afterAt=2026-01-30T12:00:00Z&engine=timeline>; rel=next")
+                else Reply(200, "[]")
+                else -> error("Unexpected request")
+            }
+        }))
+        main { model.start(null) }
+        assertTrue(ready(model).connected)
+        ui.setContent { MaterialTheme { Browse(model.screen.collectAsState().value, model) } }
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Avviso 1").fetchSemanticsNodes().isNotEmpty() }
+        ui.waitForIdle()
+        assertEquals(1, pages.get())
+        ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(11)
+        ui.waitUntil(5000) { pages.get() == 2 }
         store.clear()
     }
 

@@ -18,6 +18,7 @@
     <string name="restart">Ricarica dall’inizio</string>
     <string name="empty">Nessuna foto o video nella tua timeline.</string>
     <string name="media_failed">Impossibile caricare il contenuto.</string>
+    <string name="video_decode_failed">Impossibile decodificare il video su questo dispositivo.</string>
     <string name="cw">Contenuto sensibile</string>
     <string name="reveal">Mostra contenuto</string>
     <string name="hide">Nascondi contenuto</string>
@@ -64,4 +65,21 @@
     <string name="cursor">La pagina successiva non è valida.</string>
     <string name="storage">Impossibile accedere alle credenziali sul dispositivo.</string>
     <string name="browser">Nessun browser disponibile per l’accesso.</string>
+    <string name="share_tag">Condividi hashtag</string>
+    <string name="tag_empty">Nessuna foto o video per %1$s.</string>
+    <string name="mention_missing">Impossibile identificare il profilo %1$s su questa istanza.</string>
+    <string name="follow">Segui</string>
+    <string name="follow_pending">Richiesta inviata</string>
+    <string name="follow_disabled">Follow non disponibile</string>
+    <string name="check_follow">Verifica stato</string>
+    <string name="unfollow_prompt">Vuoi smettere di seguire %1$s?</string>
+    <string name="withdraw_prompt">Vuoi ritirare la richiesta inviata a %1$s?</string>
+    <string name="withdraw">Ritira richiesta</string>
+    <string name="unfollow">Smetti di seguire</string>
+    <string name="cancel_follow">Annulla</string>
+    <string name="follow_read_error">Impossibile verificare lo stato. Riprova.</string>
+    <string name="follow_changed">Lo stato è cambiato. Nessuna modifica effettuata.</string>
+    <string name="follow_unknown">Modifica non confermata. Verifica lo stato prima di riprovare.</string>
+    <string name="follow_unavailable">Questa istanza non consente di gestire il follow qui.</string>
+    <string name="follow_refused">L’istanza non consente questa modifica.</string>
 </resources>

@@ -17,6 +17,7 @@ fun checkedId(value: String) = value.lowercase().also {
 sealed class Source(val path: String, val query: String) {
     object Home : Source(POSTS, "engine=timeline&sort=postTimelineAt&direction=desc&limit=20")
     class Person(id: String) : Source("/rest/v1/persons/" + checkedId(id) + "/posts", "sort=postTimelineAt&direction=desc")
+    class Hashtag(tag: SocialLink.Tag) : Source("/rest/v1/hashtags/" + tag.name + "/posts", "sort=postPublishedAt&direction=desc&limit=20")
     class Comments(id: String) : Source("$POSTS/" + checkedId(id) + "/comments", "sort=commentPublishedAt&direction=asc&limit=20")
 
     fun url(instance: HttpUrl, next: HttpUrl?) = next?.also { validatePage(it, instance, this) }
@@ -26,20 +27,22 @@ sealed class Source(val path: String, val query: String) {
 fun validatePage(url: HttpUrl, origin: HttpUrl, source: Source = Source.Home) {
     fun checkPage(valid: Boolean) { if (!valid) throw Failure(Problem.CURSOR) }
     checkPage(url.isHttps && url.host == origin.host && url.port == origin.port &&
-        url.username.isEmpty() && url.password.isEmpty() && url.fragment == null && url.encodedPath == source.path)
+        url.username.isEmpty() && url.password.isEmpty() && url.fragment == null &&
+        url.encodedPath == origin.newBuilder().encodedPath(source.path).build().encodedPath)
     val names = url.queryParameterNames
     val allowed = when (source) {
         Source.Home -> setOf("engine", "limit", "sort", "direction", "after", "afterAt")
         is Source.Person -> setOf("sort", "direction", "after", "afterAt")
-        is Source.Comments -> setOf("sort", "direction", "limit", "after")
+        is Source.Comments, is Source.Hashtag -> setOf("sort", "direction", "limit", "after")
     }
     checkPage(names.size == url.querySize && allowed.containsAll(names))
     fun param(key: String) = url.queryParameter(key).orEmpty()
     checkPage(uuid.matches(param("after")))
     checkPage("limit" !in names || param("limit").toIntOrNull() in 1..100)
-    if (source is Source.Comments) {
-        checkPage("sort" !in names || param("sort") == "commentPublishedAt")
-        checkPage("direction" !in names || param("direction") == "asc")
+    if (source is Source.Comments || source is Source.Hashtag) {
+        val comments = source is Source.Comments
+        checkPage("sort" !in names || param("sort") == (if (comments) "commentPublishedAt" else "postPublishedAt"))
+        checkPage("direction" !in names || param("direction") == (if (comments) "asc" else "desc"))
     } else {
         checkPage(source != Source.Home || param("engine") == "timeline")
         checkPage("sort" !in names || param("sort") == "postTimelineAt")
@@ -119,7 +122,7 @@ fun decodePost(post: JSONObject) = Post(
 // One reader per feed. Advance through invisible pages, retaining the failed cursor for explicit retry.
 class Timeline {
     private val seen = mutableSetOf<String>()
-    private val cursors = mutableSetOf<Pair<String, String>>()
+    private val cursors = mutableSetOf<Pair<String, String?>>()
     private var next: HttpUrl? = null
     var finished = false
         private set
@@ -139,7 +142,7 @@ class Timeline {
             next = page.next
             val cursor = page.next
             finished = page.posts.isEmpty() || cursor == null || !cursors.add(
-                cursor.queryParameter("after")!!.lowercase() to cursor.queryParameter("afterAt")!!)
+                cursor.queryParameter("after")!!.lowercase() to cursor.queryParameter("afterAt"))
             if (added.isNotEmpty()) return added
         }
         return emptyList()

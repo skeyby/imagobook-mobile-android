@@ -158,18 +158,59 @@ class OpenBook(private val transport: Transport, private val now: () -> Long = S
         return author(JSONObject(read(url, session).body).getJSONObject("myPerson"), full = true)
     }
 
-    fun profile(session: Session, personId: String): Profile {
+    fun profile(session: Session, personId: String, mention: SocialLink.Mention? = null): Profile {
         val id = checkedId(personId)
         val url = session.instance.newBuilder().encodedPath("/rest/v1/persons/$id").build()
         val obj = JSONObject(read(url, session).body)
         val person = author(obj, full = true)
         if (person.id != id) throw Failure(Problem.SERVER)
-        val handle = "@" + obj.required("personUsername") + "@" + obj.required("personDomain")
-        return Profile(person, handle, obj.getJSONObject("personProfile").text("personSummary"))
+        val username = obj.required("personUsername")
+        val domain = obj.required("personDomain")
+        if (mention != null && !mention.matches(username, domain)) throw Failure(Problem.UNAVAILABLE)
+        return Profile(person, "@$username@$domain", obj.getJSONObject("personProfile").text("personSummary"))
     }
 
-    fun page(session: Session, next: HttpUrl?, personId: String? = null): Page {
-        val source = personId?.let { Source.Person(it) } ?: Source.Home
+    fun resolve(session: Session, mention: SocialLink.Mention, beforeProfile: () -> Unit = {}): Profile {
+        val url = session.instance.newBuilder().encodedPath("/rest/v1/search")
+            .addQueryParameter("q", mention.handle).addQueryParameter("type", "profile").build()
+        val profiles = JSONObject(read(url, session).body).getJSONArray("profiles")
+        val matches = mutableSetOf<String>()
+        for (index in 0 until profiles.length()) {
+            val person = profiles.getJSONObject(index)
+            if (mention.matches(person.required("personUsername"), person.required("personDomain"))) {
+                matches.add(person.id("personId"))
+            }
+        }
+        val id = matches.singleOrNull() ?: throw Failure(Problem.UNAVAILABLE)
+        beforeProfile()
+        return profile(session, id, mention)
+    }
+
+    fun follow(session: Session, target: FollowTarget, action: FollowAction = FollowAction.READ): FollowStatus {
+        val url = session.instance.newBuilder().encodedPath(target.path).build()
+        val reply = if (action == FollowAction.READ) read(url, session) else {
+            val method = if (action == FollowAction.REQUEST) "PUT" else "DELETE"
+            transport.send(authenticated(url, session).method(method, ByteArray(0).toRequestBody()).build())
+        }
+        if (reply.status == 401) throw Failure(Problem.SESSION)
+        if (action == FollowAction.REMOVE) {
+            if (reply.status != 204) throw Failure(Problem.SERVER, reply.status)
+            return FollowStatus.NONE
+        }
+        if (action == FollowAction.REQUEST && reply.status !in 200..201) throw Failure(Problem.SERVER, reply.status)
+        val status = when (JSONObject(reply.body).required("followStatus")) {
+            "none" -> FollowStatus.NONE
+            "pending" -> FollowStatus.PENDING
+            "accepted" -> FollowStatus.ACCEPTED
+            else -> throw Failure(Problem.SERVER)
+        }
+        if (action == FollowAction.REQUEST && status == FollowStatus.NONE ||
+            target is FollowTarget.Hashtag && status == FollowStatus.PENDING) throw Failure(Problem.SERVER)
+        return status
+    }
+
+    fun page(session: Session, next: HttpUrl?, source: Source = Source.Home): Page {
+        require(source !is Source.Comments)
         val url = source.url(session.instance, next)
         val response = read(url, session)
         val posts = decodePosts(response.body)

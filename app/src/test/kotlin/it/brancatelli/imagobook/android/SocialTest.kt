@@ -111,9 +111,9 @@ class SocialTest {
             profilePage.newBuilder().addQueryParameter("limit","20"),
             profilePage.newBuilder().removeAllQueryParameters("afterAt"),
             profilePage.newBuilder().host("other.test"))) {
-            assertThrows(Failure::class.java) { api.page(session, bad.build(), personId) }
+            assertThrows(Failure::class.java) { api.page(session, bad.build(), Source.Person(personId)) }
         }
-        assertThrows(Failure::class.java) { api.page(session, profilePage, cursor) }
+        assertThrows(Failure::class.java) { api.page(session, profilePage, Source.Person(cursor)) }
         assertThrows(Failure::class.java) { api.comments(session, postId, profilePage) }
         assertThrows(Failure::class.java) { api.comments(session, cursor, commentsPage) }
         assertThrows(Failure::class.java) {
@@ -122,7 +122,7 @@ class SocialTest {
         val profile = OpenBook(Transport {
             assertEquals(setOf("sort", "direction"), it.url.queryParameterNames)
             Reply(200, fixture("person-posts"), "<$profilePage>; rel=next")
-        }).page(session, null, personId)
+        }).page(session, null, Source.Person(personId))
         assertEquals(profilePage, profile.next)
         assertEquals("Alex Example", profile.posts.single().author.name)
     }

@@ -11,6 +11,10 @@ Il contratto di riferimento è `../openbook/docs/api/openapi.json`. L’inventar
 | `GET /rest/v1/posts` | Timeline personale con `engine=timeline`, `sort=postTimelineAt`, `direction=desc` e `limit=20`. Segue i link verificati e conserva i cursori originali. |
 | `GET /rest/v1/persons/{personId}` | Profilo dell’autore o del proprio account identificato da `/me`. Verifica l’identificativo restituito. |
 | `GET /rest/v1/persons/{personId}/posts` | Post e rilanci visibili sull’istanza, ordinati per `postTimelineAt` decrescente. Richiede `after` e `afterAt` nelle continuazioni. Rifiuta `engine`, `limit` e cambi di profilo. |
+| `GET /rest/v1/search` | Invia la menzione completa in `q` e `type=profile`. Richiede un unico ID per nome utente e dominio esatti, ignorando le maiuscole. Verifica nuovamente l’handle sul profilo. |
+| `GET /rest/v1/hashtags/{tag}/posts` | Nome minuscolo senza cancelletto. Ordine decrescente per `postPublishedAt`, limite 20 e cursore `after`. Rifiuta `engine`, `afterAt` e cambi di hashtag. |
+| `GET/PUT/DELETE /rest/v1/persons/{personId}/follow` | Stato in uscita. GET 200 con `none`, `pending` o `accepted`. PUT senza corpo, 200 o 201 con `pending` o `accepted`. Solo DELETE 204 conferma la revoca o il ritiro. |
+| `GET/PUT/DELETE /rest/v1/hashtags/{tag}/follow` | Come per i profili, con i soli stati `none` e `accepted`. La lettura non crea tag. La richiesta esplicita di follow può crearli. |
 | `GET /rest/v1/posts/{postId}` | Dettaglio canonico, verifica dell’identificativo e riconciliazione dei Mi piace. Il contesto del rilancio resta quello del feed di partenza. |
 | `PUT /rest/v1/posts/{postId}/like` | Aggiunge Mi piace senza payload. Solo 201 e 204 confermano lo stato. |
 | `DELETE /rest/v1/posts/{postId}/like` | Rimuove Mi piace senza payload. Solo 204 conferma la rimozione. Il 404 resta un errore. |

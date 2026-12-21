@@ -1,5 +1,7 @@
 package it.brancatelli.imagobook.android
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -16,11 +18,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 
@@ -42,13 +49,12 @@ fun Modifier.likeGesture(reaction: Reaction, toggle: () -> Unit, single: (() -> 
 }
 
 @Composable
-fun Photo(media: Media, reaction: Reaction, toggle: () -> Unit) {
+fun Photo(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: () -> Unit) {
     val url = if (media.video) media.safePreview else mediaUrl(media.url)
     var attempt by remember { mutableIntStateOf(0) }
-    var aspect by remember { mutableFloatStateOf(media.aspect) }
     var loaded by remember(attempt) { mutableStateOf(false) }
     var failed by remember(attempt) { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().aspectRatio(aspect).background(Color(0xff29292c)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().aspectRatio(aspect.floatValue).background(Color(0xff29292c)), contentAlignment = Alignment.Center) {
         when {
             url == null && media.video -> Text(stringResource(R.string.video), color = Color.White)
             failed || url == null -> MediaError { attempt++ }
@@ -59,7 +65,7 @@ fun Photo(media: Media, reaction: Reaction, toggle: () -> Unit) {
                     onSuccess = { result ->
                         loaded = true
                         val image = result.result.image
-                        if (image.width > 0 && image.height > 0) aspect = image.width.toFloat() / image.height
+                        if (image.width > 0 && image.height > 0) aspect.floatValue = image.width.toFloat() / image.height
                     }, onError = { failed = true })
             }
         }
@@ -67,52 +73,71 @@ fun Photo(media: Media, reaction: Reaction, toggle: () -> Unit) {
 }
 
 @Composable
-private fun MediaError(retry: () -> Unit) {
+private fun MediaError(@StringRes message: Int = R.string.media_failed, retry: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.media_failed), color = Color.White)
+        Text(stringResource(message), color = Color.White)
         Button(onClick = retry) { Text(stringResource(R.string.retry)) }
     }
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun videoPlayer(context: Context): ExoPlayer {
+    val renderers = DefaultRenderersFactory(context).setMediaCodecSelector { mime, secure, tunneling ->
+        val codecs = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
+        // Goldfish can initialize successfully and then fail on the first AVC buffers.
+        // Keep it available if there is no other decoder for this request.
+        if (mime == MimeTypes.VIDEO_H264) codecs.sortedBy { it.name == "c2.goldfish.h264.decoder" }
+        else codecs
+    }
+    return ExoPlayer.Builder(context, renderers).build().apply { volume = 0f }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-fun Video(media: Media, reaction: Reaction, toggle: () -> Unit, controls: (Boolean) -> Unit) {
+fun Video(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: () -> Unit, controls: (Boolean) -> Unit) {
     var view by remember { mutableStateOf<PlayerView?>(null) }
     var shown by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
-    var aspect by remember { mutableFloatStateOf(media.aspect) }
-    var failed by remember(attempt) { mutableStateOf(false) }
-    var sound by remember(attempt) { mutableStateOf(false) }
+    var errorMessage by remember(attempt) { mutableStateOf<Int?>(null) }
     DisposableEffect(attempt) {
         val url = mediaUrl(media.url)
-        val current = if (url == null) null else ExoPlayer.Builder(context).build()
+        val current = if (url == null) null else videoPlayer(context)
         if (current != null && url != null) {
-            current.volume = 0f
             current.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     shown = false
                     controls(false)
-                    failed = true
+                    errorMessage = when (error.errorCode) {
+                        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                        PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+                        PlaybackException.ERROR_CODE_DECODING_FAILED,
+                        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+                        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+                        PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED -> R.string.video_decode_failed
+                        else -> R.string.media_failed
+                    }
                 }
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     if (videoSize.height > 0 && videoSize.width > 0)
-                        aspect = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+                        aspect.floatValue = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
                 }
             })
             current.setMediaItem(MediaItem.fromUri(url))
             current.prepare()
             current.playWhenReady = true
             player = current
-        } else failed = true
+        } else errorMessage = R.string.media_failed
         onDispose {
+            view?.player = null
             current?.release()
             controls(false)
         }
     }
-    Box(Modifier.fillMaxWidth().aspectRatio(aspect).background(Color.Black), contentAlignment = Alignment.Center) {
-        if (failed) MediaError { attempt++ }
+    Box(Modifier.fillMaxWidth().aspectRatio(aspect.floatValue).background(Color.Black), contentAlignment = Alignment.Center) {
+        val message = errorMessage
+        if (message != null) MediaError(message) { attempt++ }
         else {
             AndroidView(factory = {
                 PlayerView(it).apply {
@@ -128,15 +153,31 @@ fun Video(media: Media, reaction: Reaction, toggle: () -> Unit, controls: (Boole
                 Box(Modifier.matchParentSize().semantics { contentDescription = label }
                     .likeGesture(reaction, toggle) { view?.showController() })
             }
-            IconButton(onClick = {
-                sound = !sound
-                player?.volume = if (sound) 1f else 0f
-            }, modifier = Modifier.align(Alignment.TopEnd).padding(top = 42.dp)) {
-                Icon(painterResource(if (sound) R.drawable.volume_on else R.drawable.volume_off),
-                    stringResource(if (sound) R.string.sound_off else R.string.sound_on),
-                    modifier = Modifier.background(Color.Black.copy(alpha = .64f), androidx.compose.foundation.shape.CircleShape)
-                        .padding(6.dp), tint = Color.White)
+            player?.let { VideoSound(it, Modifier.align(Alignment.TopEnd).padding(top = 42.dp)) }
+        }
+    }
+}
+
+@Composable
+internal fun VideoSound(player: Player, modifier: Modifier) {
+    var hasAudio by remember(player) { mutableStateOf(player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO)) }
+    var sound by remember(player) { mutableStateOf(player.volume > 0f) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                hasAudio = tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)
             }
+            override fun onVolumeChanged(volume: Float) { sound = volume > 0f }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    if (hasAudio) {
+        IconButton(onClick = { player.volume = if (player.volume > 0f) 0f else 1f }, modifier = modifier) {
+            Icon(painterResource(if (sound) R.drawable.volume_on else R.drawable.volume_off),
+                stringResource(if (sound) R.string.sound_off else R.string.sound_on),
+                modifier = Modifier.background(Color.Black.copy(alpha = .64f), androidx.compose.foundation.shape.CircleShape)
+                    .padding(6.dp), tint = Color.White)
         }
     }
 }

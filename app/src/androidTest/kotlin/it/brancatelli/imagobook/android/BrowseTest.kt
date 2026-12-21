@@ -150,6 +150,8 @@ class BrowseTest {
         ui.onNodeWithContentDescription("Account").performClick()
         ui.onNode(hasText("Alex") and hasAnyAncestor(isPopup())).performClick()
         waitFor(hasText("@alex@example.org"))
+        ui.onNodeWithContentDescription("Segui").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Verifica stato").assertDoesNotExist()
         ui.onNodeWithContentDescription("Indietro").performClick()
         ui.onNodeWithText("Un viaggio").assertExists()
     }
