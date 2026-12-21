@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = colorResource(R.color.paper), contentColor = colors.onSurface) {
                     when {
                         state.starting -> Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        state.connected -> Home(state, model::load, model::retry, { model.disconnect() })
+                        state.connected -> Browse(state, model)
                         else -> LoginScreen(state, model::connect, { model.disconnect() })
                     }
                 }
@@ -90,17 +90,34 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Problem.message() = stringResource(when (this) {
-    Problem.ORIGIN -> R.string.bad_origin
-    Problem.CALLBACK -> R.string.bad_callback
-    Problem.DENIED -> R.string.denied
-    Problem.SESSION, Problem.CLIENT -> R.string.session_expired
-    Problem.NETWORK -> R.string.network
-    Problem.SERVER -> R.string.server
-    Problem.CURSOR -> R.string.cursor
-    Problem.STORAGE -> R.string.storage
-    Problem.BROWSER -> R.string.browser
-})
+fun Problem.message(status: Int? = null): String {
+    val message = stringResource(when (this) {
+        Problem.FORBIDDEN -> R.string.forbidden
+        Problem.UNAVAILABLE -> R.string.unavailable
+        Problem.ORIGIN -> R.string.bad_origin
+        Problem.CALLBACK -> R.string.bad_callback
+        Problem.DENIED -> R.string.denied
+        Problem.SESSION, Problem.CLIENT -> R.string.session_expired
+        Problem.NETWORK -> R.string.network
+        Problem.SERVER -> if (status == null) R.string.server else R.string.request_failed
+        Problem.CURSOR -> R.string.cursor
+        Problem.STORAGE -> R.string.storage
+        Problem.BROWSER -> R.string.browser
+    })
+    return httpMessage(message, status)
+}
+
+@Composable
+fun httpMessage(message: String, status: Int?): String {
+    if (status == null) return message
+    val reason = when (status) {
+        429 -> R.string.rate_limited
+        503 -> R.string.service_unavailable
+        else -> null
+    }
+    val text = if (reason == null) message else stringResource(R.string.with_reason, message, stringResource(reason))
+    return stringResource(R.string.with_status, text, status)
+}
 
 @Composable
 private fun LoginScreen(state: Screen, connect: (String) -> Unit, cancel: () -> Unit) {

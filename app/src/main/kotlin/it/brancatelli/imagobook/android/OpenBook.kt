@@ -19,8 +19,8 @@ import okio.BufferedSink
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class Problem { ORIGIN, CALLBACK, DENIED, SESSION, CLIENT, NETWORK, SERVER, CURSOR, STORAGE, BROWSER }
-class Failure(val problem: Problem) : Exception()
+enum class Problem { ORIGIN, CALLBACK, DENIED, SESSION, CLIENT, NETWORK, SERVER, CURSOR, STORAGE, BROWSER, UNAVAILABLE, FORBIDDEN }
+class Failure(val problem: Problem, val status: Int? = null) : Exception()
 
 fun origin(input: String): HttpUrl {
     val raw = input.trim().let { if ("://" in it) it else "https://$it" }
@@ -136,15 +136,21 @@ class OpenBook(private val transport: Transport, private val now: () -> Long = S
             now() + seconds * 1000)
     }
 
+    private fun authenticated(url: HttpUrl, session: Session) = Request.Builder().url(url)
+        .header("Accept", "application/json, application/problem+json")
+        .header("Authorization", "Bearer " + session.token)
+
     private fun read(url: HttpUrl, session: Session): Reply {
-        val response = transport.send(Request.Builder().url(url)
-            .header("Accept", "application/json").header("Authorization", "Bearer " + session.token).build())
-        when (response.status) {
+        val response = transport.send(authenticated(url, session).build())
+        val problem = when (response.status) {
             200 -> return response
-            401 -> throw Failure(Problem.SESSION)
-            422 -> throw Failure(Problem.CURSOR)
-            else -> throw Failure(Problem.SERVER)
+            401 -> Problem.SESSION
+            403 -> Problem.FORBIDDEN
+            404 -> Problem.UNAVAILABLE
+            422 -> Problem.CURSOR
+            else -> Problem.SERVER
         }
+        throw Failure(problem, response.status)
     }
 
     fun account(session: Session): Author {
@@ -152,11 +158,47 @@ class OpenBook(private val transport: Transport, private val now: () -> Long = S
         return author(JSONObject(read(url, session).body).getJSONObject("myPerson"), full = true)
     }
 
-    fun page(session: Session, next: HttpUrl?): Page {
-        val url = next?.also { validatePage(it, session.instance) } ?: session.instance.newBuilder()
-            .encodedPath(POSTS).query("engine=timeline&sort=postTimelineAt&direction=desc&limit=20").build()
+    fun profile(session: Session, personId: String): Profile {
+        val id = checkedId(personId)
+        val url = session.instance.newBuilder().encodedPath("/rest/v1/persons/$id").build()
+        val obj = JSONObject(read(url, session).body)
+        val person = author(obj, full = true)
+        if (person.id != id) throw Failure(Problem.SERVER)
+        val handle = "@" + obj.required("personUsername") + "@" + obj.required("personDomain")
+        return Profile(person, handle, obj.getJSONObject("personProfile").text("personSummary"))
+    }
+
+    fun page(session: Session, next: HttpUrl?, personId: String? = null): Page {
+        val source = personId?.let { Source.Person(it) } ?: Source.Home
+        val url = source.url(session.instance, next)
         val response = read(url, session)
         val posts = decodePosts(response.body)
-        return Page(posts, if (posts.isEmpty()) null else continuation(response.link, url, session.instance))
+        return Page(posts, if (posts.isEmpty()) null else continuation(response.link, url, session.instance, source))
+    }
+
+    fun post(session: Session, postId: String): Post {
+        val id = checkedId(postId)
+        val url = session.instance.newBuilder().encodedPath("$POSTS/$id").build()
+        val post = decodePost(JSONObject(read(url, session).body))
+        if (post.id != id) throw Failure(Problem.SERVER)
+        return post
+    }
+
+    fun like(session: Session, postId: String, liked: Boolean) {
+        val url = session.instance.newBuilder().encodedPath("$POSTS/" + checkedId(postId) + "/like").build()
+        val request = authenticated(url, session)
+            .method(if (liked) "PUT" else "DELETE", ByteArray(0).toRequestBody()).build()
+        val status = transport.send(request).status
+        if (status == 204 || (liked && status == 201)) return
+        throw Failure(if (status == 401) Problem.SESSION else Problem.SERVER, status)
+    }
+
+    fun comments(session: Session, postId: String, next: HttpUrl?): DiscussionPage {
+        val source = Source.Comments(postId)
+        val url = source.url(session.instance, next)
+        val response = read(url, session)
+        val items = JSONArray(response.body)
+        val comments = List(items.length()) { decodeComment(items.getJSONObject(it), postId) }
+        return DiscussionPage(comments, if (comments.isEmpty()) null else continuation(response.link, url, session.instance, source))
     }
 }

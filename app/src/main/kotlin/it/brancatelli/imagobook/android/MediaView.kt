@@ -1,6 +1,9 @@
 package it.brancatelli.imagobook.android
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,10 +25,28 @@ import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 
 @Composable
-fun Photo(media: Media) {
+fun Modifier.likeGesture(reaction: Reaction, toggle: () -> Unit, single: (() -> Unit)? = null): Modifier {
+    val action = stringResource(if (reaction.liked) R.string.unlike else R.string.like)
+    val controls = stringResource(R.string.controls)
+    val currentToggle by rememberUpdatedState(toggle)
+    val enabled = !reaction.busy && !reaction.mustRead
+    return this.semantics {
+        if (enabled) customActions = listOf(CustomAccessibilityAction(action) { currentToggle(); true })
+        if (single != null) onClick(controls) { single(); true }
+    }.pointerInput(enabled, single != null) {
+        detectTapGestures(
+            onTap = if (single != null) ({ single() }) else null,
+            onDoubleTap = if (enabled) ({ currentToggle() }) else null
+        )
+    }
+}
+
+@Composable
+fun Photo(media: Media, reaction: Reaction, toggle: () -> Unit) {
     val url = if (media.video) media.safePreview else mediaUrl(media.url)
     var attempt by remember { mutableIntStateOf(0) }
     var aspect by remember { mutableFloatStateOf(media.aspect) }
+    var loaded by remember(attempt) { mutableStateOf(false) }
     var failed by remember(attempt) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().aspectRatio(aspect).background(Color(0xff29292c)), contentAlignment = Alignment.Center) {
         when {
@@ -33,8 +54,10 @@ fun Photo(media: Media) {
             failed || url == null -> MediaError { attempt++ }
             else -> key(attempt) {
                 AsyncImage(url, media.alt ?: stringResource(if (media.video) R.string.video else R.string.photo),
-                    Modifier.matchParentSize(), contentScale = ContentScale.Fit,
+                    if (loaded && !media.video) Modifier.matchParentSize().likeGesture(reaction, toggle)
+                    else Modifier.matchParentSize(), contentScale = ContentScale.Fit,
                     onSuccess = { result ->
+                        loaded = true
                         val image = result.result.image
                         if (image.width > 0 && image.height > 0) aspect = image.width.toFloat() / image.height
                     }, onError = { failed = true })
@@ -53,7 +76,9 @@ private fun MediaError(retry: () -> Unit) {
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-fun Video(media: Media, controls: (Boolean) -> Unit = {}) {
+fun Video(media: Media, reaction: Reaction, toggle: () -> Unit, controls: (Boolean) -> Unit) {
+    var view by remember { mutableStateOf<PlayerView?>(null) }
+    var shown by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
@@ -67,6 +92,7 @@ fun Video(media: Media, controls: (Boolean) -> Unit = {}) {
             current.volume = 0f
             current.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
+                    shown = false
                     controls(false)
                     failed = true
                 }
@@ -92,10 +118,16 @@ fun Video(media: Media, controls: (Boolean) -> Unit = {}) {
                 PlayerView(it).apply {
                     setControllerAutoShow(false)
                     setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
-                        controls(visibility == android.view.View.VISIBLE)
+                        shown = visibility == android.view.View.VISIBLE
+                        controls(shown)
                     })
                 }
-            }, update = { it.player = player }, modifier = Modifier.matchParentSize())
+            }, update = { view = it; it.player = player }, modifier = Modifier.matchParentSize())
+            if (!shown) {
+                val label = media.alt ?: stringResource(R.string.video)
+                Box(Modifier.matchParentSize().semantics { contentDescription = label }
+                    .likeGesture(reaction, toggle) { view?.showController() })
+            }
             IconButton(onClick = {
                 sound = !sound
                 player?.volume = if (sound) 1f else 0f

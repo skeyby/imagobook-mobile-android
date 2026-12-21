@@ -1,6 +1,7 @@
 package it.brancatelli.imagobook.android
 
 import android.app.Application
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
@@ -24,10 +25,17 @@ data class Screen(
     val browser: HttpUrl? = null,
     val loading: Boolean = false,
     val error: Problem? = null,
+    val errorStatus: Int? = null,
     val account: Author? = null,
     val posts: List<Post> = emptyList(),
     val more: Boolean = false,
-    val revision: Int = 0
+    val revision: Int = 0,
+    val key: Int = 0,
+    val personId: String? = null,
+    val profile: Profile? = null,
+    val detail: Detail? = null,
+    val reader: Timeline = Timeline(),
+    val retryReset: Boolean = false
 )
 
 class ImagoModel(
@@ -45,13 +53,28 @@ class ImagoModel(
     private val worker = Dispatchers.IO.limitedParallelism(1)
     private var session: Session? = null
     private var login: Login? = null
-    private var timeline = Timeline()
+    private val history = ArrayDeque<Screen>()
+    private var screenNumber = 0
+    private val reactions = mutableStateMapOf<String, Reaction>()
+    private val writes = mutableMapOf<String, Job>()
+    private var reactionRevision = 0L
     private var task: Job? = null
-    private var retryReset = true
+
+    fun reaction(post: Post) = reactions[post.id] ?: Reaction(post)
+
+    private fun resetBrowsing() {
+        history.clear()
+        writes.values.forEach { it.cancel() }
+        writes.clear()
+        reactions.clear()
+        reactionRevision++
+    }
 
     private fun runWork(action: (Job) -> Screen) {
+        val expected = reactionRevision
+        val stateBefore = state.value
         task?.cancel()
-        state.update { it.copy(loading = true, error = null, browser = null) }
+        state.update { it.copy(loading = true, error = null, errorStatus = null, browser = null) }
         task = viewModelScope.launch {
             val result = withContext(worker) {
                 try {
@@ -66,7 +89,7 @@ class ImagoModel(
                         is java.security.GeneralSecurityException -> Problem.STORAGE
                         else -> Problem.SERVER
                     }
-                    val current = state.value
+                    val current = state.value.copy(errorStatus = (e as? Failure)?.status)
                     val instance = session?.instance ?: login?.instance
                     if (problem == Problem.CLIENT && instance != null) {
                         runCatching { store.register(instance.toString(), null) }
@@ -74,15 +97,25 @@ class ImagoModel(
                     if (problem in listOf(Problem.CLIENT, Problem.SESSION, Problem.STORAGE, Problem.DENIED) || current.starting) {
                         session = null
                         login = null
-                        timeline = Timeline()
                         val cleared = runCatching { store.clear() }.isSuccess
                         Screen(false, current.instance, error = if (cleared) problem else Problem.STORAGE)
-                    } else {
-                        current.copy(error = problem, waiting = login != null)
-                    }
+                    } else if (problem == Problem.UNAVAILABLE || problem == Problem.FORBIDDEN) {
+                        current.copy(error = problem, posts = emptyList(), profile = null,
+                            detail = current.detail?.copy(post = null, revealed = false, discussion = Discussion()))
+                    } else current.copy(error = problem, waiting = login != null)
                 }
             }
+            if (!result.connected) resetBrowsing()
             state.value = result.copy(loading = false)
+            if (result.connected && expected == reactionRevision && result.error == null) {
+                val fresh = if (result.detail != null) {
+                    if (result.detail.post !== stateBefore.detail?.post) listOfNotNull(result.detail.post) else emptyList()
+                } else if (result.revision != stateBefore.revision) result.posts
+                else result.posts.drop(stateBefore.posts.size)
+                for (post in fresh) {
+                    if (post.id !in writes) reactions[post.id] = Reaction(post)
+                }
+            }
         }
     }
 
@@ -146,11 +179,15 @@ class ImagoModel(
     fun browserOpened() = state.update { it.copy(browser = null) }
 
     fun disconnect(error: Problem? = null) {
+        resetBrowsing()
         state.value = Screen(false, state.value.instance, loading = true)
         runWork {
+            val instance = session?.instance
             session = null
             login = null
-            timeline = Timeline()
+            if (error == Problem.CLIENT && instance != null) {
+                runCatching { store.register(instance.toString(), null) }
+            }
             try { store.clear() } catch (_: Exception) { throw Failure(Problem.STORAGE) }
             Screen(false, store.last(), error = error)
         }
@@ -167,27 +204,126 @@ class ImagoModel(
         val current = state.value
         if (!current.connected || current.loading || (!reset && !current.more)) return
         if (!reset && !retry && current.error != null) return
-        retryReset = reset
+        if (current.detail != null) {
+            loadDiscussion(current, current.detail, reset)
+            return
+        }
+        state.value = current.copy(retryReset = reset)
         runWork { active ->
-            val account = if (reset || current.account == null) {
+            val personId = current.personId
+            val profile = if (personId != null && (reset || current.profile == null)) {
+                api.profile(credentials(), personId)
+            } else current.profile
+            val account = if (personId == null && (reset || current.account == null)) {
                 val auth = credentials()
                 try { api.account(auth) }
                 catch (e: Failure) {
-                    if (e.problem != Problem.SERVER) throw e
+                    if (e.problem !in listOf(Problem.SERVER, Problem.UNAVAILABLE, Problem.FORBIDDEN)) throw e
                     null
                 } catch (_: IOException) { null }
             } else current.account
-            val reader = if (reset) Timeline() else timeline
-            val posts = reader.load {
+            val reader = if (reset) Timeline() else current.reader.snapshot()
+            val posts = try {
+                reader.load {
+                    active.ensureActive()
+                    api.page(credentials(), it, personId)
+                }
+            } catch (e: Exception) {
                 active.ensureActive()
-                api.page(credentials(), it)
+                val problem = when (e) {
+                    is IOException -> Problem.NETWORK
+                    is Failure -> if (e.problem in listOf(Problem.SERVER, Problem.CURSOR)) e.problem else throw e
+                    else -> throw e
+                }
+                // Retry from the failed page, even after several pages containing no visual media.
+                return@runWork current.copy(account = account, profile = profile, error = problem,
+                    errorStatus = (e as? Failure)?.status,
+                    reader = if (reset) current.reader else reader, retryReset = reset)
             }
-            timeline = reader
             current.copy(posts = if (reset) posts else current.posts + posts,
                 revision = current.revision + if (reset) 1 else 0,
-                more = !reader.finished, error = null, account = account)
+                more = !reader.finished, error = null, account = account, profile = profile,
+                reader = reader, retryReset = false)
         }
     }
 
-    fun retry() = load(retryReset || state.value.error == Problem.CURSOR, retry = true)
+    private fun open(destination: Screen) {
+        val current = state.value
+        if (!current.connected) return
+        task?.cancel()
+        history.addLast(current.copy(loading = false))
+        state.value = destination.copy(instance = current.instance, connected = true, starting = false,
+            key = ++screenNumber, more = true)
+        load(false)
+    }
+
+    fun profile(author: Author) {
+        if (state.value.personId != author.id) open(Screen(personId = author.id))
+    }
+
+    fun detail(post: Post, selectedId: String) = open(Screen(detail = Detail(post, selectedId)))
+
+    fun back() {
+        if (history.isEmpty()) return
+        task?.cancel()
+        state.value = history.removeLast()
+    }
+
+    private fun loadDiscussion(current: Screen, detail: Detail, reset: Boolean) {
+        if (detail.post == null) {
+            runWork {
+                val loaded = detail.loaded(api.post(credentials(), detail.source.id))
+                current.copy(detail = loaded, more = loaded.readable, error = null)
+            }
+        } else if (detail.readable) {
+            val thread = if (reset) Discussion() else detail.discussion
+            runWork {
+                val updated = thread.append(api.comments(credentials(), detail.source.id, thread.next))
+                current.copy(detail = detail.copy(discussion = updated), more = !updated.finished, error = null)
+            }
+        }
+    }
+
+    fun revealDetail(show: Boolean) {
+        val current = state.value
+        val detail = current.detail ?: return
+        if (detail.post?.gated != true || detail.revealed == show) return
+        task?.cancel()
+        state.value = current.copy(detail = detail.copy(revealed = show, discussion = Discussion()),
+            loading = false, error = null, more = show)
+        if (show) load(false)
+    }
+
+    fun retry() {
+        val current = state.value
+        val invalid = current.error in listOf(Problem.CURSOR, Problem.FORBIDDEN, Problem.UNAVAILABLE)
+        load(current.retryReset || invalid, retry = true)
+    }
+
+    fun react(post: Post, readOnly: Boolean = false) {
+        val previous = reaction(post)
+        if (!state.value.connected || previous.busy || (!readOnly && previous.mustRead)) return
+        reactionRevision++
+        reactions[post.id] = previous.copy(busy = true)
+        writes[post.id] = viewModelScope.launch {
+            val updated = try {
+                withContext(worker) {
+                    val auth = credentials()
+                    ensureActive()
+                    api.react(auth, post.id, previous, readOnly) { ensureActive() }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is Failure && e.problem in listOf(Problem.SESSION, Problem.CLIENT, Problem.STORAGE)) {
+                    disconnect(e.problem)
+                    return@launch
+                }
+                previous.copy(issue = previous.issue ?: LikeIssue.REJECTED, status = (e as? Failure)?.status)
+            }
+            writes.remove(post.id)
+            reactionRevision++
+            reactions[post.id] = updated
+        }
+    }
 }

@@ -22,10 +22,12 @@ Connected tests need a dedicated running emulator. They use simulated API respon
 
 - Browser sign-in with PKCE, encrypted session restoration, token renewal and local sign-out.
 - Personal timeline, visual attachment filtering, continuous pagination, refresh and explicit retry.
-- Full-width photos, mixed carousels, muted inline video, sensitive content covers, author overlays and expandable plain-text captions. The heart reflects the server's existing like state.
-- The account menu shows the signed-in person and offers refresh and disconnect.
+- Full-width photos, mixed carousels, muted inline video and sensitive content covers. Double tap a loaded photo or a video with hidden controls to toggle a like. An equivalent accessibility action is available. Confirmed reactions follow the post across screens.
+- Select an author or the identity in the account menu to open a profile. View the avatar, handle, biography and the instance’s visible photo and video posts, including shares. The system share sheet can share the handle.
+- Select the caption or **Apri post** to open the corresponding attachment, full Markdown text and paginated read-only discussion. Back restores the source feed and carousel. Protected posts require fresh consent if their content changes.
+- The account menu also offers refresh and local sign-out.
 
-Post details, Markdown links, comments, profiles, likes and follows as actions, fullscreen video and publishing remain future work.
+In-app mention and hashtag navigation, follows, comment creation, fullscreen video and publishing remain future work.
 
 See [product decisions](docs/KICKOFF.md), [architecture](docs/ARCHITECTURE.md), [API coverage](docs/API_COVERAGE.md) and [agent guidelines](AGENTS.md).
 

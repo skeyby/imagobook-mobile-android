@@ -9,7 +9,15 @@ Il contratto di riferimento è `../openbook/docs/api/openapi.json`. L’inventar
 | `POST /oauth/token` | Scambio del codice o rinnovo in formato form. Il 200 deve contenere un Bearer valido con scadenza. Conserva il refresh token precedente se il rinnovo non ne restituisce uno nuovo. |
 | `GET /rest/v1/me` | Identità dal campo `myPerson`. Il menu consente di aggiornare anche se il profilo non è disponibile. |
 | `GET /rest/v1/posts` | Timeline personale con `engine=timeline`, `sort=postTimelineAt`, `direction=desc` e `limit=20`. Segue i link verificati e conserva i cursori originali. |
+| `GET /rest/v1/persons/{personId}` | Profilo dell’autore o del proprio account identificato da `/me`. Verifica l’identificativo restituito. |
+| `GET /rest/v1/persons/{personId}/posts` | Post e rilanci visibili sull’istanza, ordinati per `postTimelineAt` decrescente. Richiede `after` e `afterAt` nelle continuazioni. Rifiuta `engine`, `limit` e cambi di profilo. |
+| `GET /rest/v1/posts/{postId}` | Dettaglio canonico, verifica dell’identificativo e riconciliazione dei Mi piace. Il contesto del rilancio resta quello del feed di partenza. |
+| `PUT /rest/v1/posts/{postId}/like` | Aggiunge Mi piace senza payload. Solo 201 e 204 confermano lo stato. |
+| `DELETE /rest/v1/posts/{postId}/like` | Rimuove Mi piace senza payload. Solo 204 conferma la rimozione. Il 404 resta un errore. |
+| `GET /rest/v1/posts/{postId}/comments` | Commenti in lettura con `limit=20`, `sort=commentPublishedAt`, `direction=asc`. Verifica `commentPostId` su ogni risposta e segue il cursore `after` senza `afterAt`. |
 
-Un 401 sulle letture richiede un nuovo accesso. Un errore `invalid_client` invalida la registrazione locale per l’istanza interessata. Un 422 sulla timeline consente di ricominciare dalla prima pagina. Le risposte private non vengono memorizzate su disco. Gli allegati usano richieste separate senza credenziali API.
+Un 401 sulle letture richiede un nuovo accesso. Un errore `invalid_client` invalida la registrazione locale per l’istanza interessata. Un 422 in paginazione consente di ricominciare dalla prima pagina. Le risposte private non vengono memorizzate su disco. Gli allegati usano richieste separate senza credenziali API.
+
+Le letture e i Mi piace richiedono JSON e accettano anche `application/problem+json`. In caso di errore HTTP nel dettaglio o nelle reazioni, il messaggio include il codice di risposta. Il 429 segnala troppe richieste e il 503 indica indisponibilità temporanea. La verifica del Mi piace esegue soltanto una lettura, anche dopo un errore temporaneo.
 
 Le modifiche OpenBook fino a `740f20ed` aggiungono messaggistica, conversazioni e informazioni nelle notifiche. Non cambiano gli schemi usati dai flussi sopra. Il client Android non invoca le nuove operazioni.

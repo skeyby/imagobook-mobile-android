@@ -32,7 +32,8 @@ class AppTest {
         val media = Media("m", "invalid", null, "video/mp4", null, null, null)
         val post = Post("p", Author("a","Alex",null,null), "Didascalia riservata", true,
             "Avviso", listOf(media, media.copy(id = "m2")), false, null)
-        ui.setContent { MaterialTheme { PostRow(post, visible.value, false) } }
+        val model = ImagoModel(app, store, OpenBook(Transport { error("Unexpected request") }))
+        ui.setContent { MaterialTheme { PostRow(post, visible.value, false, model) } }
         ui.onNodeWithText("Avviso").assertExists()
         ui.onNodeWithText(post.content).assertDoesNotExist()
         ui.onNodeWithText("Mostra contenuto").performClick()
@@ -145,7 +146,7 @@ class AppTest {
         assertTrue(ready(model).connected)
         ui.setContent {
             MaterialTheme {
-                Home(model.screen.collectAsState().value, model::load, model::retry, {})
+                Browse(model.screen.collectAsState().value, model)
             }
         }
         ui.waitUntil(8000) { ui.onAllNodesWithText("Seconda pagina").fetchSemanticsNodes().isNotEmpty() }
