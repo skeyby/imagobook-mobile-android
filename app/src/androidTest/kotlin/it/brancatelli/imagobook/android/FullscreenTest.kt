@@ -2,10 +2,12 @@ package it.brancatelli.imagobook.android
 
 import android.app.Application
 import android.net.Uri
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -39,12 +41,12 @@ class FullscreenTest {
 
     @After fun cleanup() { file.delete() }
 
-    private fun openFeed(posts: List<Post>) {
+    private fun openFeed(posts: List<Post>, detail: Detail? = null) {
         InstrumentationRegistry.getInstrumentation().context.assets.open("tone.mp4").use { input ->
             file.outputStream().use { input.copyTo(it) }
         }
         val model = ImagoModel(app, SessionStore(app, "video-test"), OpenBook(Transport { error("Unexpected API") }))
-        val screen = Screen(starting = false, connected = true, posts = posts)
+        val screen = Screen(starting = false, connected = true, posts = posts, detail = detail, key = if (detail == null) 0 else 1)
         ui.runOnUiThread {
             ui.activity.setContent {
                 CompositionLocalProvider(LocalFeedPlayer provides { context, url ->
@@ -61,6 +63,35 @@ class FullscreenTest {
         }
     }
 
+    @Test fun commentVideoWaitsForItsFrameAndKeepsPlaybackAcrossFullscreen() {
+        val parent = post.copy(gated = false, warning = null, attachments = emptyList())
+        val reply = Comment("c", null, parent.author, "Testo della risposta.\n".repeat(55),
+            listOf(clip, Media("photo", "invalid", null, "image/jpeg", null, null, "Foto")))
+        openFeed(emptyList(), Detail(parent, "", post = parent,
+            discussion = Discussion(comments = listOf(reply), finished = true)))
+        video.assertIsNotDisplayed()
+        ui.runOnIdle { assertTrue(players.isEmpty()) }
+        // The nearest scrollable ancestor of the video is the horizontal pager.
+        val list = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        val height = list.fetchSemanticsNode().boundsInRoot.height
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, height * 3) }
+        video.assertIsDisplayed()
+        ui.waitUntil(10000) { frames.get() > 0 }
+        video.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
+        ui.onNodeWithContentDescription("Allegato 1 di 2").assertIsDisplayed()
+        ui.runOnIdle { assertEquals(0f, players.single().volume, 0f) }
+        showControls()
+        ui.onNodeWithContentDescription("Allegato successivo").assertDoesNotExist()
+        expandOrCollapse()
+        ui.onNode(isDialog()).assertExists()
+        leaveFullscreenWithBack()
+        ui.runOnIdle { assertFalse(players.single().isReleased) }
+        ui.onNodeWithContentDescription("Allegato successivo").performClick()
+        ui.waitUntil(5000) { ui.runOnUiThread { players.single().isReleased } }
+        ui.onNodeWithContentDescription("Allegato 2 di 2").assertExists()
+        ui.onNodeWithText("Riprova").assertExists()
+    }
+
     @Test fun scrollingKeepsThePlayingVideoUntilAnotherIsTapped() {
         openFeed((0..4).map {
             post.copy(id = "post-$it", gated = false, warning = null,
@@ -73,7 +104,7 @@ class FullscreenTest {
         val owner = ui.runOnIdle { players.single() }
         val list = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy) and
             SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex) and
-            SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, bounds.top + bounds.height * .65f) }
         ui.waitForIdle()
         first.assertIsDisplayed()
@@ -99,6 +130,14 @@ class FullscreenTest {
         val before = frames.get()
         Espresso.onView(withId(androidx.media3.ui.R.id.exo_fullscreen)).perform(click())
         ui.waitUntil(5000) { frames.get() > before }
+    }
+
+    private fun leaveFullscreenWithBack() {
+        // Espresso.pressBack can pick the unfocused activity underneath the fullscreen dialog.
+        ui.onNode(isDialog()).assertExists()
+        ui.waitUntil(5000) { ui.runOnUiThread { !ui.activity.hasWindowFocus() } }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        ui.onNode(isDialog()).assertDoesNotExist()
     }
 
     @Test fun leavingTheAppPausesFullscreenAndReturnsMuted() {
@@ -163,8 +202,7 @@ class FullscreenTest {
         expandOrCollapse()
         controls.assertIsDisplayed().performClick()
         controls.assertDoesNotExist()
-        Espresso.pressBack()
-        ui.onNode(isDialog()).assertDoesNotExist()
+        leaveFullscreenWithBack()
         showControls()
         expandOrCollapse()
         ui.onNodeWithContentDescription("Nascondi contenuto").performClick()

@@ -15,6 +15,7 @@ import coil3.SingletonImageLoader
 import coil3.decode.DataSource
 import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.*
 import org.junit.Assert.*
@@ -30,8 +31,17 @@ class BrowseTest {
     private val profile = """{"personId":"$person","personUsername":"alex","personDomain":"example.org",
         "personStatus":"active","personAttributes":{"personSuspended":false,"personFollowApproval":false},
         "personProfile":{"personName":"Alex","personSummary":"Appunti di **viaggio**"}}"""
-    private val comment = """{"commentId":"$person","commentPostId":"$post","commentParentId":null,
-        "commentAuthor":$author,"commentContent":"Che bella luce!"}"""
+    private val images = CopyOnWriteArrayList<String>()
+    private val photos = """[
+        {"mediaId":"$person","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/reply/a",
+         "mediaPreviewUrl":"https://example.org/thumb","mediaAltText":"Lago"},
+        {"mediaId":"01900000-0000-7000-8000-000000000003","mediaMimeType":"audio/mpeg",
+         "mediaUrl":"https://example.org/song","mediaAltText":"Registrazione"},
+        {"mediaId":"$post","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/reply/b",
+         "mediaWidth":1,"mediaHeight":1,"mediaAltText":"Bosco"}]"""
+    @Volatile private var attachments = "[]"
+    private val comment get() = """{"commentId":"$person","commentPostId":"$post","commentParentId":null,
+        "commentAuthor":$author,"commentContent":"Che bella luce!","commentAttachments":$attachments}"""
     private val profiles = AtomicInteger()
     private val profilePages = AtomicInteger()
     @Volatile private var headerFailure = false
@@ -56,6 +66,7 @@ class BrowseTest {
     @Before fun start() {
         val loader = ImageLoader.Builder(app).components {
             add(Interceptor { chain ->
+                images.add(chain.request.data.toString())
                 val height = if (chain.request.data.toString().endsWith("/a")) 800 else 600
                 SuccessResult(ColorImage(0xff6090ab.toInt(), 1000, height), chain.request, DataSource.MEMORY)
             })
@@ -275,15 +286,56 @@ class BrowseTest {
         assertEquals(2, details.get())
     }
 
+    @Test fun commentPhotosUseOriginalsAndKeepThePostPagerAndLikesIndependent() {
+        attachments = photos
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasContentDescription("Lago"))
+        val lake = ui.onNodeWithContentDescription("Lago")
+        val forest = ui.onNodeWithContentDescription("Bosco")
+        fun checkHeight(node: SemanticsNodeInteraction, ratio: Float) {
+            ui.waitUntil(5000) {
+                node.fetchSemanticsNode().size.let { it.width > 0 && kotlin.math.abs(it.width * ratio - it.height) < 1f }
+            }
+        }
+        checkHeight(lake, .8f)
+        lake.performScrollTo()
+        lake.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
+        lake.performTouchInput { doubleClick() }
+        ui.onNodeWithContentDescription("Foto precedente").assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Foto successiva").performClick()
+        waitFor(hasContentDescription("Foto 2 di 2"))
+        checkHeight(forest, .6f)
+        ui.onNodeWithContentDescription("Foto successiva").assertIsNotEnabled()
+        ui.onNodeWithText("Registrazione").assertExists()
+        assertTrue(images.containsAll(listOf("https://example.org/reply/a", "https://example.org/reply/b")))
+        assertFalse(images.contains("https://example.org/thumb"))
+        assertFalse(images.contains("https://example.org/song"))
+        forest.performTouchInput { swipeRight() }
+        waitFor(hasContentDescription("Foto 1 di 2"))
+        ui.onNodeWithContentDescription("Foto successiva").performClick()
+        waitFor(hasContentDescription("Foto 2 di 2"))
+        ui.onNodeWithContentDescription("Apri profilo di Alex").performClick()
+        waitFor(hasText("@alex@example.org"))
+        ui.onNodeWithContentDescription("Indietro").performClick()
+        waitFor(hasContentDescription("Foto 2 di 2"))
+        ui.onNodeWithContentDescription("Fiume").assertExists()
+        assertEquals(0, likes.get())
+    }
+
     @Test fun changedWarningBlocksCommentRequestsAndCoverClearsTheThread() {
+        attachments = photos
         changed = true
         ui.onNodeWithText("Un viaggio").performClick()
         waitFor(hasText("Mostra contenuto"))
         assertEquals(0, comments.get())
+        assertFalse(images.any { "/reply/" in it })
         ui.onNodeWithText("Mostra contenuto").performClick()
         waitFor(hasText("Che bella luce!"))
+        waitFor(hasContentDescription("Lago"))
         assertEquals(1, comments.get())
         ui.onNodeWithContentDescription("Nascondi contenuto").performClick()
+        ui.onNodeWithContentDescription("Lago").assertDoesNotExist()
+        ui.onNodeWithText("Registrazione").assertDoesNotExist()
         ui.onNodeWithText("Che bella luce!").assertDoesNotExist()
         ui.onNodeWithText("Un viaggio").assertDoesNotExist()
         ui.onNodeWithText("Mostra contenuto").performClick()

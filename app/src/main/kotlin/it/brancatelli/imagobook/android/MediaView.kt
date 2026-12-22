@@ -3,6 +3,7 @@ package it.brancatelli.imagobook.android
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
@@ -29,11 +30,15 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import coil3.compose.AsyncImage
 
+internal class MediaLike(val reaction: Reaction, val toggle: () -> Unit)
+
 @Composable
-fun Modifier.likeGesture(reaction: Reaction, toggle: () -> Unit, single: (() -> Unit)? = null): Modifier {
-    val action = stringResource(if (reaction.liked) R.string.unlike else R.string.like)
+private fun Modifier.mediaGestures(like: MediaLike?, single: (() -> Unit)? = null): Modifier {
     val controls = stringResource(R.string.controls)
-    val currentToggle by rememberUpdatedState(toggle)
+    if (like == null) return if (single == null) this else clickable(onClickLabel = controls, onClick = single)
+    val reaction = like.reaction
+    val action = stringResource(if (reaction.liked) R.string.unlike else R.string.like)
+    val currentToggle by rememberUpdatedState(like.toggle)
     val currentSingle by rememberUpdatedState(single)
     val enabled = !reaction.busy && !reaction.mustRead
     return this.semantics {
@@ -48,7 +53,7 @@ fun Modifier.likeGesture(reaction: Reaction, toggle: () -> Unit, single: (() -> 
 }
 
 @Composable
-fun Photo(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: () -> Unit, play: (() -> Unit)? = null) {
+internal fun Photo(media: Media, aspect: MutableFloatState, like: MediaLike?, play: (() -> Unit)? = null) {
     val url = if (media.video) media.safePreview else mediaUrl(media.url)
     var attempt by remember { mutableIntStateOf(0) }
     var loaded by remember(attempt) { mutableStateOf(false) }
@@ -59,7 +64,7 @@ fun Photo(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: (
             failed || url == null -> MediaError { attempt++ }
             else -> key(attempt) {
                 AsyncImage(url, if (media.video) null else media.alt ?: stringResource(R.string.photo),
-                    if (loaded && !media.video) Modifier.matchParentSize().likeGesture(reaction, toggle)
+                    if (loaded && !media.video) Modifier.matchParentSize().mediaGestures(like)
                     else Modifier.matchParentSize(), contentScale = ContentScale.Fit,
                     onSuccess = { result ->
                         loaded = true
@@ -71,7 +76,7 @@ fun Photo(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: (
         }
         if (play != null) {
             val label = media.alt ?: stringResource(R.string.video)
-            Box(Modifier.matchParentSize().semantics { contentDescription = label }.likeGesture(reaction, toggle, play))
+            Box(Modifier.matchParentSize().semantics { contentDescription = label }.mediaGestures(like, play))
         }
     }
 }
@@ -101,7 +106,7 @@ internal val LocalFeedPlayer = staticCompositionLocalOf<(Context, String) -> Exo
 }
 
 @Composable
-internal fun Video(media: Media, aspect: MutableFloatState, reaction: Reaction, toggle: () -> Unit,
+internal fun Video(media: Media, aspect: MutableFloatState, like: MediaLike?,
           fullscreen: Boolean, onFullscreen: (Boolean) -> Unit, requested: Boolean,
           cover: (() -> Unit)?, controls: (Boolean) -> Unit) {
     val context = LocalContext.current
@@ -147,7 +152,7 @@ internal fun Video(media: Media, aspect: MutableFloatState, reaction: Reaction, 
             val label = media.alt ?: stringResource(R.string.video)
             VideoSurface(current, fullscreen, onFullscreen, controls, cover, requested) { show ->
                 Box(Modifier.matchParentSize().semantics { contentDescription = label }
-                    .likeGesture(reaction, toggle, show))
+                    .mediaGestures(like, show))
             }
         }
     }

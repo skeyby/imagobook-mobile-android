@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.*
@@ -75,7 +73,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
     val thread = remember(detail?.discussion) { detail?.discussion?.rows().orEmpty() }
     val posts = if (detail == null) state.posts else listOfNotNull(detail.post)
     val list = rememberLazyListState()
-    var fullscreenPost by remember { mutableStateOf<String?>(null) }
+    var fullscreenRow by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     var heading by rememberSaveable { mutableStateOf(true) }
     val scroll = remember {
@@ -93,8 +91,8 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
         derivedStateOf { list.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }
     }
     val videos = remember { FeedVideos() }
-    LaunchedEffect(list, fullscreenPost) {
-        if (fullscreenPost == null) videos.track(list)
+    LaunchedEffect(list, fullscreenRow) {
+        if (fullscreenRow == null) videos.track(list)
     }
     val foreground = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value == Lifecycle.State.RESUMED
     val background = feedBackground()
@@ -145,11 +143,11 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                     }
                 }
                 items(posts, key = { it.id }) { post ->
-                    val fullscreen = fullscreenPost == post.id
-                    val active = fullscreen || (foreground && !menu && fullscreenPost == null && post.id in visible)
+                    val fullscreen = fullscreenRow == post.id
+                    val active = fullscreen || (foreground && !menu && fullscreenRow == null && post.id in visible)
                     PostRow(post, post.id in visible || fullscreen, active, model, detail, videos, fullscreen) { expanded ->
-                        if (expanded) fullscreenPost = post.id
-                        else if (fullscreenPost == post.id) fullscreenPost = null
+                        if (expanded) fullscreenRow = post.id
+                        else if (fullscreenRow == post.id) fullscreenRow = null
                     }
                 }
                 if (detail?.readable == true) {
@@ -157,7 +155,14 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                         Text(stringResource(R.string.comments), Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             style = MaterialTheme.typography.titleMedium)
                     }
-                    items(thread, key = { "comment-" + it.comment.id }) { CommentRow(it, model::profile, model::navigate) }
+                    items(thread, key = { it.key }) { row ->
+                        val fullscreen = fullscreenRow == row.key
+                        val active = fullscreen || (foreground && !menu && fullscreenRow == null && row.key in visible)
+                        CommentRow(row, model::profile, model::navigate, videos, active, fullscreen) { expanded ->
+                            if (expanded) fullscreenRow = row.key
+                            else if (fullscreenRow == row.key) fullscreenRow = null
+                        }
+                    }
                 }
                 item {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -206,18 +211,8 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
             videos: FeedVideos = remember { FeedVideos() }, fullscreen: Boolean = false, onFullscreen: (Boolean) -> Unit = {}) {
     val reaction = model.reaction(post)
     val inDetail = detail != null
-    var controls by remember { mutableStateOf(false) }
-    var mediaHeight by remember { mutableIntStateOf(0) }
     var consent by remember(post.id, post.gated, post.content, post.warning, post.attachments) { mutableStateOf(false) }
     val covered = post.gated && if (detail != null) !detail.revealed else !consent || !visible
-    // Rotation can move the playing item outside the resized list's viewport.
-    if (fullscreen) {
-        val container = LocalPinnableContainer.current
-        DisposableEffect(container) {
-            val handle = container?.pin()
-            onDispose { handle?.release() }
-        }
-    }
     fun reveal(show: Boolean) {
         if (inDetail) model.revealDetail(show) else consent = show
     }
@@ -266,33 +261,12 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
     }
 
     Column(Modifier.onSizeChanged { height = it.height }) {
-        if (post.visuals.isNotEmpty()) Box(frame.onSizeChanged { mediaHeight = it.height }) {
-            HorizontalPager(pager, verticalAlignment = Alignment.CenterVertically) { index ->
-                val media = post.visuals[index]
-                key(media) {
-                    val toggle: () -> Unit = { model.react(post) }
-                    val aspect = if (index == 0) firstAspect else remember { mutableFloatStateOf(media.aspect) }
-                    if (media.video && index == pager.settledPage) {
-                        val id = VideoId(post.id, media.id)
-                        DisposableEffect(id, mediaHeight) {
-                            videos.measure(id, mediaHeight)
-                            onDispose { videos.remove(id) }
-                        }
-                        var requested by remember { mutableStateOf(false) }
-                        if (active && (fullscreen || videos.owner == id)) {
-                            Video(media, aspect, reaction, toggle, fullscreen, onFullscreen, requested,
-                                if (post.gated) ({ reveal(false) }) else null) { shown ->
-                                controls = shown
-                                if (shown) requested = false
-                            }
-                        } else Photo(media, aspect, reaction, toggle) {
-                            requested = true
-                            videos.select(id)
-                        }
-                    } else Photo(media, aspect, reaction, toggle)
-                }
-            }
-            if (!controls) Row(Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(.77f),
+        if (post.visuals.isNotEmpty()) MediaCarousel(
+            post.visuals, pager, post.id, videos, active, fullscreen, onFullscreen, frame,
+            firstAspect = firstAspect, like = MediaLike(reaction) { model.react(post) },
+            cover = if (post.gated) ({ reveal(false) }) else null
+        ) {
+            Row(Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(.77f),
                 verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.clip(CircleShape).background(shade).clickable { model.profile(post.author) }.padding(5.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -303,17 +277,17 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
                         maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            if (!controls && reaction.liked) {
+            if (reaction.liked) {
                 val liked = stringResource(R.string.liked)
                 Text("♥", Modifier.align(Alignment.BottomEnd).padding(14.dp).clearAndSetSemantics { contentDescription = liked },
                     color = Color(0xffe83838), style = MaterialTheme.typography.headlineSmall)
             }
-            if (post.gated && !controls) IconButton(onClick = { reveal(false) },
+            if (post.gated) IconButton(onClick = { reveal(false) },
                 modifier = Modifier.align(Alignment.TopStart).padding(10.dp)) {
                 Icon(painterResource(R.drawable.eye_slash), stringResource(R.string.hide),
                     Modifier.size(44.dp).background(shade, CircleShape).padding(11.dp), tint = Color.White)
             }
-            if (!controls && post.visuals.size > 1) {
+            if (post.visuals.size > 1) {
                 Text(stringResource(R.string.position, pager.currentPage + 1, post.visuals.size),
                     Modifier.align(Alignment.TopEnd).padding(10.dp).background(shade, CircleShape)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -356,7 +330,7 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
                 Text(stringResource(R.string.shared_by, it.name), Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.bodySmall)
             }
-            AttachmentLinks(post.attachments.filterNot { it.visual })
+            AttachmentLinks(post.attachments.filterNot { it.visual }, Modifier.padding(horizontal = 12.dp))
         }
         ReactionFeedback(reaction) { model.react(post, readOnly = true) }
     }

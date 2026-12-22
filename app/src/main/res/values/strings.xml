@@ -45,6 +45,17 @@
     <string name="detail">Post</string>
     <string name="open_post">Apri post</string>
     <string name="comments">Commenti</string>
+    <string name="comment">Commento</string>
+    <string name="reply_level">Risposta, livello %1$d</string>
+    <string name="open_comment_author">Apri profilo di %1$s</string>
+    <string name="parent_author">In risposta a %1$s</string>
+    <string name="next_photo">Foto successiva</string>
+    <string name="previous_photo">Foto precedente</string>
+    <string name="next_attachment">Allegato successivo</string>
+    <string name="previous_attachment">Allegato precedente</string>
+    <string name="photo_position">Foto %1$d di %2$d</string>
+    <string name="attachment_position">Allegato %1$d di %2$d</string>
+    <string name="attachment_unavailable">Allegato non disponibile</string>
     <string name="comments_unsupported">Questa istanza non rende disponibili i commenti per questo post.</string>
     <string name="remote_comments">Le conversazioni remote possono essere incomplete.</string>
     <string name="edited">Modificato</string>

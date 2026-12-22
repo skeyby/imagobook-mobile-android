@@ -21,7 +21,7 @@ Il contratto di riferimento è `../openbook/docs/api/openapi.json`. L’inventar
 | `GET /rest/v1/posts/{postId}` | Dettaglio canonico, verifica dell’identificativo e riconciliazione dei Mi piace. Il contesto del rilancio resta quello del feed di partenza. |
 | `PUT /rest/v1/posts/{postId}/like` | Aggiunge Mi piace senza payload. Solo 201 e 204 confermano lo stato. |
 | `DELETE /rest/v1/posts/{postId}/like` | Rimuove Mi piace senza payload. Solo 204 conferma la rimozione. Il 404 resta un errore. |
-| `GET /rest/v1/posts/{postId}/comments` | Commenti in lettura con `limit=20`, `sort=commentPublishedAt`, `direction=asc`. Verifica `commentPostId` su ogni risposta e segue il cursore `after` senza `afterAt`. Un 404 richiede di ricontrollare il post. Un 405 o 501 indica commenti non supportati. |
+| `GET /rest/v1/posts/{postId}/comments` | Commenti in lettura con `limit=20`, `sort=commentPublishedAt`, `direction=asc`. Verifica `commentPostId` su ogni risposta e segue il cursore `after` senza `afterAt`. Il campo facoltativo `commentAttachments` fornisce i media del carosello e gli altri file collegati. Un 404 richiede di ricontrollare il post. Un 405 o 501 indica commenti non supportati. |
 
 Un 401 sulle letture richiede un nuovo accesso. Un errore `invalid_client` invalida la registrazione locale per l’istanza interessata. Un 422 in paginazione consente di ricominciare dalla prima pagina. Le risposte private non vengono memorizzate su disco. Gli allegati usano richieste separate senza credenziali API.
 

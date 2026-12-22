@@ -18,7 +18,9 @@ fun decodeComment(json: JSONObject, postId: String): Comment {
 }
 
 data class DiscussionPage(val comments: List<Comment>, val next: HttpUrl?)
-data class ReplyRow(val comment: Comment, val depth: Int, val missingParent: Boolean)
+data class ReplyRow(val comment: Comment, val depth: Int, val missingParent: Boolean, val parentName: String? = null) {
+    val key get() = "comment-" + comment.id
+}
 
 data class Discussion(
     val comments: List<Comment> = emptyList(),
@@ -48,7 +50,7 @@ data class Discussion(
                 if (!visited.add(row.comment.id)) continue
                 add(row)
                 for (child in children[row.comment.id].orEmpty().asReversed()) {
-                    pending.add(ReplyRow(child, row.depth + 1, false))
+                    pending.add(ReplyRow(child, row.depth + 1, false, row.comment.author.name))
                 }
             }
         }

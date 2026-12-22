@@ -154,6 +154,20 @@ class SocialTest {
         assertTrue(all.rows()[3].missingParent)
     }
 
+    @Test fun deepRepliesIdentifyTheImmediateParentAfterPagination() {
+        val chain = (0..5).map { index ->
+            val author = Author("a$index", "Autore $index", null, null)
+            Comment("$index", if (index == 0) null else "${index - 1}", author, "Risposta")
+        }
+        val first = Discussion().append(DiscussionPage(chain.takeLast(2), commentsPage))
+        assertTrue(first.rows().first().missingParent)
+        val rows = first.append(DiscussionPage(chain.take(4), null)).rows()
+        assertEquals(4, rows[4].depth)
+        assertEquals("Autore 3", rows[4].parentName)
+        assertEquals("Autore 4", rows[5].parentName)
+        assertEquals(first.rows().last().key, rows[5].key)
+    }
+
     @Test fun detailKeepsShareButRejectsConsentForChangedContent() {
         val source = decodePosts(fixture("posts-timeline")).single().copy(gated = true)
         val detail = Detail(source, "m")

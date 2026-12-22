@@ -12,6 +12,7 @@ Sviluppiamo un client nativo Android di ImagoBook. Il riferimento funzionale e v
 | Home | Firma Imago a scomparsa e avatar dell'account sempre disponibile. Timeline personale con `engine=timeline`. Filtrare ogni pagina per allegati immagine o video e proseguire anche quando una pagina non vuota contiene solo testo. |
 | Media | Foto a larghezza piena, proporzioni reali, caroselli misti in ordine originale. Un solo video attivo, inizialmente muto. Contenuti sensibili coperti anche quando escono dallo schermo. |
 | Post | Autore originale in sovrimpressione. Doppio tocco per il Mi piace, stato confermato dal server e condiviso tra le schermate. La linguetta apre il dettaglio con didascalia completa e commenti paginati in sola lettura. Tornando indietro si conservano posizione e allegato. |
+| Commenti | Foto e video in un carosello per risposta, con frecce e contatore centrati in basso. Gli altri allegati sono link espliciti. Oltre il terzo livello compare il nome dell’autore a cui si risponde. |
 | Profili e hashtag | Avatar, handle e biografia. Gallerie con gli stessi componenti della Home. Menzioni complete e hashtag navigabili, condivisione di sistema, follow e conferma della revoca. |
 | Fotocamera | Dalla Home si apre il mirino con accesso alla libreria, selezione Foto/Video, zoom con gesto e pulsanti e messa a fuoco al tocco sui dispositivi compatibili. |
 | Pubblicazione | Una foto o un video dalla fotocamera o dalla libreria. Testo, descrizione alternativa, pubblico e posizione facoltativa disattivata inizialmente. Per HEIC/HEIF creare automaticamente una copia JPEG, conservare l’originale e avvisare solo in caso di errore. Distinguere pubblicazione confermata, elaborazione video e risultato incerto. |
@@ -30,7 +31,6 @@ Le due guide di copertura riportano le stesse 21 combinazioni di metodo e percor
 
 | Area | Cosa resta da allineare su Android |
 | --- | --- |
-| Commenti | iOS mostra foto e video in un carosello nella risposta. Android apre gli allegati tramite link. Oltre il terzo livello iOS indica anche il nome dell’autore del commento genitore. |
 | Collegamenti | Per i link esterni Markdown Android mantiene il requisito HTTPS. Il riferimento iOS permette anche HTTP, `mailto` e `tel`. |
 | Profili | Nel profilo Android compare il tipo dell’account se diverso da `person`. Su iOS il titolo, l’handle e la biografia bastano a identificare il profilo. |
 | CW | Su Android 10 e 11 il contenuto è coperto da uno sfondo opaco. La miniatura sfocata è disponibile da Android 12. |
