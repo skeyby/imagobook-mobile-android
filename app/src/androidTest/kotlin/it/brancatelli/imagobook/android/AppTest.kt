@@ -67,6 +67,35 @@ class AppTest {
         withTimeout(8000) { model.screen.first { !it.loading && !it.starting } }
     }
 
+    @Test fun loginAcceptsBareDomainAfterInvalidAddress() {
+        val loginStore = SessionStore(app, "loginHost")
+        loginStore.clear()
+        loginStore.register("https://punk.kitchen/", null)
+        val model = ImagoModel(app, loginStore, OpenBook(Transport { request ->
+            assertEquals("https://punk.kitchen/oauth/register", request.url.toString())
+            Reply(201, """{"client_id":"test-app"}""")
+        }))
+        main { model.start(null) }
+        ready(model)
+        ui.setContent {
+            MaterialTheme { LoginScreen(model.screen.collectAsState().value, model::connect, {}) }
+        }
+        val field = ui.onNode(hasSetTextAction())
+        val message = ui.onNodeWithText(app.getString(R.string.bad_origin))
+        for (invalid in listOf("http://punk.kitchen", "https:/", "punk.kitchen:", "https://punk.kitchen:/")) {
+            field.performTextReplacement(invalid)
+            field.performImeAction()
+            assertEquals(Problem.ORIGIN, ready(model).error)
+            message.assertExists()
+        }
+        field.performTextReplacement("punk.kitchen")
+        message.assertDoesNotExist()
+        ui.onNodeWithText(app.getString(R.string.connect)).performClick()
+        val browser = requireNotNull(ready(model).browser)
+        assertEquals("https://punk.kitchen/oauth/authorize", browser.newBuilder().query(null).build().toString())
+        loginStore.clear()
+    }
+
     @Test fun encryptedLoginSurvivesRestartAndOnlyConsumesCodeOnce() {
         store.clear()
         store.register(base.toString(), null)

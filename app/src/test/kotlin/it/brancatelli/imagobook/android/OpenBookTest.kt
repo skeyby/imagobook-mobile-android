@@ -23,6 +23,29 @@ class OpenBookTest {
             fails(Problem.ORIGIN) { origin(bad) }
     }
 
+    @Test fun rejectsIncompleteSchemesAndInvalidPorts() {
+        for (bad in listOf("https", "HTTP", "https:", "http:", "HTTPS:/", "http:/", "https://",
+            "https:/punk.kitchen", "http:80", "https:443", "https:///punk.kitchen")) {
+            fails(Problem.ORIGIN) { origin(bad) }
+        }
+        for (host in listOf("punk.kitchen", "https://punk.kitchen", "[::1]", "https://[::1]")) {
+            for (port in listOf("", "/", "0", "-1", "+443", "65536", "99999999999", "abc")) {
+                fails(Problem.ORIGIN) { origin("$host:$port") }
+            }
+        }
+    }
+
+    @Test fun acceptsDomainsAndValidPortsWithOrWithoutHttps() {
+        assertEquals("https://punk.kitchen/", origin(" punk.kitchen ").toString())
+        assertEquals(origin("punk.kitchen"), origin("HTTPS://punk.kitchen:443/"))
+        for (host in listOf("punk.kitchen", "https.example.org", "[::1]")) {
+            for (port in listOf(1, 8443, 65535)) {
+                assertEquals("https://$host:$port/", origin("$host:$port").toString())
+                assertEquals(port, origin("https://$host:$port/").port)
+            }
+        }
+    }
+
     @Test fun pkceAndCallback() {
         val login = Login(base, "public", "state", "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", 0)
         val auth = OAuth.authorize(login)

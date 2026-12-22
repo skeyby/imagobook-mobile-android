@@ -23,13 +23,22 @@ enum class Problem { ORIGIN, CALLBACK, DENIED, SESSION, CLIENT, NETWORK, SERVER,
 class Failure(val problem: Problem, val status: Int? = null) : Exception()
 
 fun origin(input: String): HttpUrl {
-    val raw = input.trim().let { if ("://" in it) it else "https://$it" }
-    val uri = runCatching { URI(raw) }.getOrNull()
-    val url = raw.toHttpUrlOrNull()
-    if (uri == null || uri.rawUserInfo != null || uri.rawPath !in listOf("", "/") ||
-        url == null || !url.isHttps || url.query != null || url.fragment != null ||
-        uri.rawAuthority.isNullOrEmpty() || '@' in uri.rawAuthority
+    val address = input.trim()
+    val implicit = "://" !in address
+    val raw = if (implicit) "https://$address" else address
+    val uri = runCatching { URI(raw) }.getOrNull() ?: throw Failure(Problem.ORIGIN)
+    val authority = uri.rawAuthority ?: throw Failure(Problem.ORIGIN)
+    if (authority.isEmpty() || uri.rawUserInfo != null || '@' in authority || uri.rawPath !in listOf("", "/")
     ) throw Failure(Problem.ORIGIN)
+    // Ignore colons inside IPv6 literals. OkHttp normalizes empty and signed ports.
+    val separator = authority.lastIndexOf(':')
+    if (separator > authority.lastIndexOf(']')) {
+        val port = authority.substring(separator + 1)
+        if (port.isEmpty() || port.any { it !in '0'..'9' }) throw Failure(Problem.ORIGIN)
+    }
+    val url = raw.toHttpUrlOrNull() ?: throw Failure(Problem.ORIGIN)
+    if (!url.isHttps || url.query != null || url.fragment != null) throw Failure(Problem.ORIGIN)
+    if (implicit && (url.host == "http" || url.host == "https")) throw Failure(Problem.ORIGIN)
     return url
 }
 

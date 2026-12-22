@@ -4,7 +4,7 @@
     <string name="headline">Il tuo OpenBook,\nin fotografie.</string>
     <string name="intro">Collega la tua istanza per vedere le foto della tua timeline.</string>
     <string name="address">Indirizzo dell’istanza</string>
-    <string name="placeholder">https://social.example.org</string>
+    <string name="placeholder">social.example.org</string>
     <string name="connect">Accedi con OpenBook</string>
     <string name="connecting">Collegamento…</string>
     <string name="privacy">L’accesso avviene nel browser. Le credenziali della sessione sono cifrate su questo dispositivo.</string>
@@ -75,7 +75,7 @@
     <string name="fullscreen_video">Video a schermo intero</string>
     <string name="open_attachment">Apri allegato · %1$s</string>
     <string name="shared_by">Rilanciato da %1$s</string>
-    <string name="bad_origin">Inserisci un indirizzo HTTPS senza percorsi, ad esempio https://social.example.org.</string>
+    <string name="bad_origin">Inserisci il nome dell’istanza.</string>
     <string name="bad_callback">Risposta di accesso non valida o scaduta. Riprova.</string>
     <string name="denied">Accesso non autorizzato.</string>
     <string name="session_expired">Sessione scaduta o non valida. Accedi di nuovo.</string>

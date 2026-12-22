@@ -3,6 +3,7 @@
 Il [modulo app](../app/src/main/kotlin/it/brancatelli/imagobook/android) contiene interfaccia, integrazioni Android e logica del client.
 
 - `MainActivity` riceve i link di ritorno e apre il browser. `ImagoModel` espone lo stato tramite StateFlow, serializza il lavoro fuori dal thread grafico e annulla la pubblicazione di risposte precedenti alla disconnessione.
+- Prima della registrazione OAuth, `origin` accetta il dominio da solo o con `https://`. Rifiuta schemi incompleti, credenziali, percorsi diversi da `/`, query e frammenti. Se presente, la porta deve contenere solo cifre e avere un valore da 1 a 65535.
 - `SessionStore` mantiene l’accesso in corso o la sessione in un file atomico escluso dai backup. Usa AES-GCM con chiave Android Keystore e un nuovo IV per ogni scrittura. Le preferenze conservano solo origine e identificativi pubblici. La callback deve corrispondere alla destinazione e allo state memorizzati entro dieci minuti.
 - `OpenBook` usa un trasporto sostituibile nei test. Il client OkHttp delle API non segue redirect. `Timeline` convalida i link prima della lettura autenticata e continua finché trova nuovi post visivi o termina la paginazione. Conserva gli allegati non visivi nel modello e distingue autore e rilancio.
 - `Home` usa la stessa istanza di `LazyListState` per lo scorrimento della lista, la visibilità dei post, la selezione del video attivo e la paginazione. Nei feed la copertura si ripristina quando il post esce dall’area visibile.

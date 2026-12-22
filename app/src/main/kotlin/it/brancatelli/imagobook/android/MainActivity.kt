@@ -126,8 +126,9 @@ fun httpMessage(message: String, status: Int?): String {
 }
 
 @Composable
-private fun LoginScreen(state: Screen, connect: (String) -> Unit, cancel: () -> Unit) {
+internal fun LoginScreen(state: Screen, connect: (String) -> Unit, cancel: () -> Unit) {
     var address by rememberSaveable { mutableStateOf(state.instance) }
+    val error = state.error?.takeUnless { it == Problem.ORIGIN && address != state.instance }
     val focus = LocalFocusManager.current
     val enabled = !state.loading && !state.waiting
     fun submit() {
@@ -151,7 +152,7 @@ private fun LoginScreen(state: Screen, connect: (String) -> Unit, cancel: () -> 
             OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), enabled = enabled,
                 singleLine = true, shape = RoundedCornerShape(14.dp),
                 placeholder = { Text(stringResource(R.string.placeholder)) },
-                isError = state.error == Problem.ORIGIN,
+                isError = error == Problem.ORIGIN,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false,
                     imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { submit() }))
             Spacer(Modifier.height(14.dp))
@@ -170,7 +171,7 @@ private fun LoginScreen(state: Screen, connect: (String) -> Unit, cancel: () -> 
                     else Icon(painterResource(R.drawable.arrow), null)
                 }
             }
-            state.error?.let { Text(it.message(), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
+            error?.let { Text(it.message(), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val subtle = MaterialTheme.colorScheme.onSurfaceVariant

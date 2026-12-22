@@ -4,7 +4,7 @@ Native Kotlin and Jetpack Compose photo and video client for OpenBook. This firs
 
 ## Run locally
 
-Open this directory in Android Studio and sync Gradle. Select the **app** configuration and a phone running Android 10 (API 29) or later with a browser. Run the app and enter the HTTPS origin of an OpenBook instance that supports public OAuth registration.
+Open this directory in Android Studio and sync Gradle. Select the **app** configuration and a phone running Android 10 (API 29) or later with a browser. Run the app and enter the domain of an OpenBook instance that supports public OAuth registration. Both `social.example.org` and `https://social.example.org` use HTTPS. Explicit HTTP addresses are rejected.
 
 The app ID is `it.brancatelli.imagobook.android`. The browser redirects to `it.brancatelli.imagobook.android://oauth/callback`. Keep the manifest and OAuth code in sync if changing the ID. No server secret or developer account is required to build the debug APK.
 
