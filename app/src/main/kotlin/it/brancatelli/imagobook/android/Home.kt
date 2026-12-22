@@ -33,6 +33,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +42,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.Lifecycle
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -53,7 +53,7 @@ fun Browse(state: Screen, model: ImagoModel) {
     }
     BackHandler(enabled = state.key != 0, onBack = ::back)
     val ink = if (isSystemInDarkTheme()) Color.White else Color(0xff171717)
-    CompositionLocalProvider(LocalContentColor provides ink) {
+    CompositionLocalProvider(LocalContentColor provides ink, LocalUriHandler provides rememberReadingLinks()) {
         val compose = model.composer.state
         if (compose != null) ComposePost(compose, model.composer)
         else holder.SaveableStateProvider(state.key) {
@@ -219,7 +219,6 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
     LaunchedEffect(visible) { if (!visible) consent = false }
     val initial = post.visuals.indexOfFirst { it.id == detail?.selectedId }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = initial) { post.visuals.size }
-    val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val first = post.visuals.firstOrNull()
     val firstAspect = remember(first) { mutableFloatStateOf(first?.aspect ?: 1f) }
@@ -263,47 +262,39 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
     Column(Modifier.onSizeChanged { height = it.height }) {
         if (post.visuals.isNotEmpty()) MediaCarousel(
             post.visuals, pager, post.id, videos, active, fullscreen, onFullscreen, frame,
-            firstAspect = firstAspect, like = MediaLike(reaction) { model.react(post) },
+            usePreviews = !inDetail, firstAspect = firstAspect, like = MediaLike(reaction) { model.react(post) },
             cover = if (post.gated) ({ reveal(false) }) else null
         ) {
-            Row(Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(.77f),
-                verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.clip(CircleShape).background(shade).clickable { model.profile(post.author) }.padding(5.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    post.author.avatar?.let {
-                        AsyncImage(it, null, Modifier.size(26.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+            val multiple = post.visuals.size > 1
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    Row(Modifier.clip(CircleShape).background(shade).clickable { model.profile(post.author) }
+                        .padding(start = 5.dp, end = 9.dp, top = 5.dp, bottom = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CompositionLocalProvider(LocalContentColor provides Color.White) {
+                            Avatar(post.author, 24.dp)
+                            Text(post.author.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                     }
-                    Text(post.author.name, Modifier.padding(horizontal = 7.dp), color = Color.White,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 }
-            }
-            if (reaction.liked) {
-                val liked = stringResource(R.string.liked)
-                Text("♥", Modifier.align(Alignment.BottomEnd).padding(14.dp).clearAndSetSemantics { contentDescription = liked },
-                    color = Color(0xffe83838), style = MaterialTheme.typography.headlineSmall)
+                if (multiple) CarouselPages(pager, post.visuals.any { it.video }, Modifier)
+                // Equal side widths keep the counter centred regardless of author length and like state.
+                Box(if (multiple) Modifier.weight(1f) else Modifier, contentAlignment = Alignment.CenterEnd) {
+                    if (reaction.liked) {
+                        val liked = stringResource(R.string.liked)
+                        Box(Modifier.size(34.dp).background(shade, CircleShape)
+                            .clearAndSetSemantics { contentDescription = liked }, contentAlignment = Alignment.Center) {
+                            Text("♥", color = Color(0xffe83838), style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                }
             }
             if (post.gated) IconButton(onClick = { reveal(false) },
                 modifier = Modifier.align(Alignment.TopStart).padding(10.dp)) {
                 Icon(painterResource(R.drawable.eye_slash), stringResource(R.string.hide),
                     Modifier.size(44.dp).background(shade, CircleShape).padding(11.dp), tint = Color.White)
-            }
-            if (post.visuals.size > 1) {
-                Text(stringResource(R.string.position, pager.currentPage + 1, post.visuals.size),
-                    Modifier.align(Alignment.TopEnd).padding(10.dp).background(shade, CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    color = Color.White, style = MaterialTheme.typography.labelSmall)
-                for (delta in listOf(-1, 1)) {
-                    val destination = pager.currentPage + delta
-                    if (destination in post.visuals.indices) {
-                        IconButton({ scope.launch { pager.animateScrollToPage(destination) } },
-                            Modifier.align(if (delta < 0) Alignment.CenterStart else Alignment.CenterEnd)) {
-                            Icon(painterResource(R.drawable.arrow),
-                                stringResource(if (delta < 0) R.string.previous else R.string.next),
-                                Modifier.background(shade, CircleShape).padding(5.dp).rotate(if (delta < 0) 180f else 0f),
-                                tint = Color.White)
-                        }
-                    }
-                }
             }
         }
         if (inDetail && post.gated && post.visuals.isEmpty()) {

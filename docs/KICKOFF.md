@@ -31,7 +31,9 @@ Le due guide di copertura riportano le stesse 21 combinazioni di metodo e percor
 
 | Area | Cosa resta da allineare su Android |
 | --- | --- |
-| Collegamenti | Per i link esterni Markdown Android mantiene il requisito HTTPS. Il riferimento iOS permette anche HTTP, `mailto` e `tel`. |
+| Collegamenti | Entrambe le app aprono i link Markdown HTTPS, `mailto` e `tel`. Android accetta numeri telefonici ordinari e richiede HTTPS per il web e i media. iOS consente anche HTTP per link e media. |
+| Sviluppo locale | Per l’istanza di accesso Android richiede sempre HTTPS. iOS ammette HTTP anche per un’istanza locale su loopback. |
+| Foto | Android prova la foto originale quando l’anteprima del feed non è disponibile, solo a contenuto visibile. iOS offre di riprovare l’anteprima. |
 | Profili | Nel profilo Android compare il tipo dell’account se diverso da `person`. Su iOS il titolo, l’handle e la biografia bastano a identificare il profilo. |
 | CW | Su Android 10 e 11 il contenuto è coperto da uno sfondo opaco. La miniatura sfocata è disponibile da Android 12. |
 

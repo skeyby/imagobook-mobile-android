@@ -84,7 +84,10 @@ data class Media(val id: String, val url: String, val preview: String?, val mime
     val video get() = mime.startsWith("video/", ignoreCase = true)
     val visual get() = video || mime.startsWith("image/", ignoreCase = true)
     val aspect get() = if (width != null && height != null) (width.toFloat() / height).coerceIn(.25f, 5f) else 1f
-    val safePreview get() = mediaUrl(preview)?.takeUnless { video && it == mediaUrl(url) }
+    // Fragments are not sent over HTTP. A time offset does not make a video a poster.
+    val safePreview get() = mediaUrl(preview)?.takeUnless {
+        video && it.substringBefore('#') == mediaUrl(url)?.substringBefore('#')
+    }
 }
 
 data class Post(val id: String, val author: Author, val content: String, val gated: Boolean,

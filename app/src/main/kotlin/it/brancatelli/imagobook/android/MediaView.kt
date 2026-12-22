@@ -53,16 +53,21 @@ private fun Modifier.mediaGestures(like: MediaLike?, single: (() -> Unit)? = nul
 }
 
 @Composable
-internal fun Photo(media: Media, aspect: MutableFloatState, like: MediaLike?, play: (() -> Unit)? = null) {
-    val url = if (media.video) media.safePreview else mediaUrl(media.url)
+internal fun Photo(media: Media, aspect: MutableFloatState, like: MediaLike?,
+                   usePreview: Boolean = false, play: (() -> Unit)? = null) {
+    // Only a revealed photo may fall back to the original. Never pass a video stream to Coil.
+    val original = if (media.video) null else mediaUrl(media.url)
+    val preview = media.safePreview.takeIf { media.video || usePreview }
     var attempt by remember { mutableIntStateOf(0) }
+    var fallback by remember(attempt) { mutableStateOf(false) }
+    val url = if (fallback) original else preview ?: original
     var loaded by remember(attempt) { mutableStateOf(false) }
     var failed by remember(attempt) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().aspectRatio(aspect.floatValue).background(Color(0xff29292c)), contentAlignment = Alignment.Center) {
         when {
             (url == null || failed) && media.video -> Text(stringResource(R.string.video), color = Color.White)
             failed || url == null -> MediaError { attempt++ }
-            else -> key(attempt) {
+            else -> key(attempt, url) {
                 AsyncImage(url, if (media.video) null else media.alt ?: stringResource(R.string.photo),
                     if (loaded && !media.video) Modifier.matchParentSize().mediaGestures(like)
                     else Modifier.matchParentSize(), contentScale = ContentScale.Fit,
@@ -71,7 +76,9 @@ internal fun Photo(media: Media, aspect: MutableFloatState, like: MediaLike?, pl
                         val image = result.result.image
                         if ((!media.video || media.width == null || media.height == null) &&
                             image.width > 0 && image.height > 0) aspect.floatValue = image.width.toFloat() / image.height
-                    }, onError = { failed = true })
+                    }, onError = {
+                        if (original != null && url != original) fallback = true else failed = true
+                    })
             }
         }
         if (play != null) {

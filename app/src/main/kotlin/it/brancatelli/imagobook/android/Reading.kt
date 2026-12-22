@@ -1,9 +1,11 @@
 package it.brancatelli.imagobook.android
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
@@ -15,22 +17,56 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.launch
+
+internal fun readingIntent(raw: String): Intent? {
+    val url = contactUrl(raw) ?: mediaUrl(raw) ?: return null
+    val uri = url.toUri()
+    val action = when (uri.scheme) {
+        "mailto" -> Intent.ACTION_SENDTO
+        "tel" -> Intent.ACTION_DIAL
+        "https" -> Intent.ACTION_VIEW
+        else -> return null
+    }
+    return Intent(action, uri)
+}
+
+@Composable
+internal fun rememberReadingLinks(): UriHandler {
+    val context = LocalContext.current
+    return remember(context) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                val intent = readingIntent(uri) ?: return
+                try {
+                    context.startActivity(intent)
+                    return
+                } catch (_: ActivityNotFoundException) {
+                    // A tablet may not have a dialler or mail app.
+                } catch (_: SecurityException) {
+                    // The device may restrict external activities.
+                }
+                Toast.makeText(context, R.string.link_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
 
 @Composable
 fun Avatar(author: Author, size: Dp) {
@@ -54,7 +90,7 @@ internal fun CommentRow(
     val line = LocalContentColor.current.copy(alpha = .1f)
     val secondary = LocalContentColor.current.copy(alpha = .65f)
     val reply = stringResource(if (row.depth == 0) R.string.comment else R.string.reply_level, row.depth)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+    Column(Modifier.testTag(row.key).fillMaxWidth().padding(horizontal = 16.dp)
         .semantics { isTraversalGroup = true }
         .drawBehind {
             if (level > 0) {
@@ -84,44 +120,11 @@ internal fun CommentRow(
             val shape = RoundedCornerShape(4.dp)
             MediaCarousel(visuals, pager, row.key, videos, active, fullscreen, onFullscreen,
                 Modifier.fillMaxWidth().clip(shape).border(Dp.Hairline, LocalContentColor.current.copy(alpha = .2f), shape)) {
-                if (visuals.size > 1) CommentPages(pager, visuals.any { it.video },
+                if (visuals.size > 1) CarouselPages(pager, visuals.any { it.video },
                     Modifier.align(Alignment.BottomCenter).padding(12.dp))
             }
         }
         AttachmentLinks(files)
-    }
-}
-
-@Composable
-private fun CommentPages(pager: PagerState, mixed: Boolean, modifier: Modifier) {
-    val scope = rememberCoroutineScope()
-    val count = pager.pageCount
-    val current = pager.currentPage
-    val label = stringResource(if (mixed) R.string.attachment_position else R.string.photo_position,
-        current + 1, count)
-    @Composable
-    fun Arrow(next: Boolean) {
-        val destination = current + if (next) 1 else -1
-        val enabled = destination in 0 until count
-        val action = when {
-            mixed && next -> R.string.next_attachment
-            mixed -> R.string.previous_attachment
-            next -> R.string.next_photo
-            else -> R.string.previous_photo
-        }
-        IconButton(onClick = { scope.launch { pager.animateScrollToPage(destination) } }, enabled = enabled) {
-            Icon(painterResource(R.drawable.chevron_back), stringResource(action),
-                Modifier.size(18.dp).rotate(if (next) 180f else 0f),
-                tint = Color.White.copy(alpha = if (enabled) 1f else .38f))
-        }
-    }
-    Row(modifier.clip(CircleShape).background(Color.Black.copy(alpha = .65f)),
-        verticalAlignment = Alignment.CenterVertically) {
-        Arrow(next = false)
-        Text(stringResource(R.string.position, current + 1, count),
-            Modifier.clearAndSetSemantics { contentDescription = label },
-            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Arrow(next = true)
     }
 }
 

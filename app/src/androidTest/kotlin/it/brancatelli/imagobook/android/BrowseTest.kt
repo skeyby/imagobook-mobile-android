@@ -59,7 +59,7 @@ class BrowseTest {
     private fun entry(detail: Boolean) = """{"postId":"$post","postAuthor":$author,
         "postContent":"Un viaggio","postCW":$detail,"postCWText":"Avviso",
         "postAttachments":[
-            {"mediaId":"$person","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/a","mediaAltText":"Fiume"},
+            {"mediaId":"$person","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/a","mediaPreviewUrl":"https://example.org/preview/a","mediaAltText":"Fiume"},
             {"mediaId":"$post","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/b","mediaAltText":"Ponte"}],
         "postMyInteractions":{"postLiked":${likes.get() > 0}}}"""
 
@@ -128,22 +128,44 @@ class BrowseTest {
         ui.waitUntil(8000) { ui.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun feedsPreferPreviewsAndDetailLoadsOriginals() {
+        waitFor(hasContentDescription("Fiume"))
+        ui.waitUntil(5000) { "https://example.org/preview/a" in images }
+        assertFalse("https://example.org/a" in images)
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText("Che bella luce!"))
+        ui.waitUntil(5000) { "https://example.org/a" in images }
+        ui.onNodeWithContentDescription("Indietro").performClick()
+        ui.waitForIdle()
+        images.clear()
+        ui.onNodeWithText("Alex").performClick()
+        waitFor(hasText("@alex@example.org"))
+        waitFor(hasContentDescription("Fiume"))
+        ui.waitUntil(5000) { "https://example.org/preview/a" in images }
+        assertFalse("https://example.org/a" in images)
+    }
+
     @Test fun likesAndPagerSelectionAreSharedAcrossNavigation() {
-        ui.onNodeWithContentDescription("Successivo").performClick()
+        ui.onNodeWithContentDescription("Foto successiva").performClick()
         val second = hasContentDescription("Ponte") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)
         waitFor(second)
         ui.onNode(second).performTouchInput { doubleClick() }
         waitFor(hasContentDescription("Mi piace"))
         assertEquals(1, likes.get())
+        val photo = ui.onNode(second).fetchSemanticsNode().boundsInRoot
+        val counter = ui.onNodeWithContentDescription("Foto 2 di 2").fetchSemanticsNode().boundsInRoot
+        assertEquals(photo.center.x, counter.center.x, 2f)
+        assertTrue(counter.top > photo.center.y)
+        ui.onNodeWithContentDescription("Foto successiva").assertIsNotEnabled()
         ui.onNodeWithText("Alex").performClick()
         waitFor(hasText("@alex@example.org"))
         ui.onNodeWithText("Appunti di viaggio").assertExists()
         ui.onNodeWithContentDescription("Mi piace").assertExists()
         ui.onNodeWithContentDescription("Indietro").performClick()
-        ui.onNodeWithText("2 / 2").assertExists()
+        ui.onNodeWithContentDescription("Foto 2 di 2").assertExists()
         ui.onNodeWithText("Un viaggio").performClick()
         waitFor(hasText("Che bella luce!"))
-        ui.onNodeWithText("2 / 2").assertExists()
+        ui.onNodeWithContentDescription("Foto 2 di 2").assertExists()
         waitFor(second)
         val actions = ui.onNode(second).fetchSemanticsNode().config[SemanticsActions.CustomActions]
         ui.runOnIdle {
@@ -151,7 +173,7 @@ class BrowseTest {
         }
         ui.waitUntil(5000) { likes.get() == 0 }
         ui.onNodeWithContentDescription("Indietro").performClick()
-        ui.onNodeWithText("2 / 2").assertExists()
+        ui.onNodeWithContentDescription("Foto 2 di 2").assertExists()
         ui.onNodeWithContentDescription("Mi piace").assertDoesNotExist()
     }
 
@@ -290,6 +312,7 @@ class BrowseTest {
         attachments = photos
         ui.onNodeWithText("Un viaggio").performClick()
         waitFor(hasContentDescription("Lago"))
+        fun control(label: String) = hasContentDescription(label) and hasAnyAncestor(hasTestTag("comment-$person"))
         val lake = ui.onNodeWithContentDescription("Lago")
         val forest = ui.onNodeWithContentDescription("Bosco")
         fun checkHeight(node: SemanticsNodeInteraction, ratio: Float) {
@@ -301,23 +324,23 @@ class BrowseTest {
         lake.performScrollTo()
         lake.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
         lake.performTouchInput { doubleClick() }
-        ui.onNodeWithContentDescription("Foto precedente").assertIsNotEnabled()
-        ui.onNodeWithContentDescription("Foto successiva").performClick()
-        waitFor(hasContentDescription("Foto 2 di 2"))
+        ui.onNode(control("Foto precedente")).assertIsNotEnabled()
+        ui.onNode(control("Foto successiva")).performClick()
+        waitFor(control("Foto 2 di 2"))
         checkHeight(forest, .6f)
-        ui.onNodeWithContentDescription("Foto successiva").assertIsNotEnabled()
+        ui.onNode(control("Foto successiva")).assertIsNotEnabled()
         ui.onNodeWithText("Registrazione").assertExists()
         assertTrue(images.containsAll(listOf("https://example.org/reply/a", "https://example.org/reply/b")))
         assertFalse(images.contains("https://example.org/thumb"))
         assertFalse(images.contains("https://example.org/song"))
         forest.performTouchInput { swipeRight() }
-        waitFor(hasContentDescription("Foto 1 di 2"))
-        ui.onNodeWithContentDescription("Foto successiva").performClick()
-        waitFor(hasContentDescription("Foto 2 di 2"))
+        waitFor(control("Foto 1 di 2"))
+        ui.onNode(control("Foto successiva")).performClick()
+        waitFor(control("Foto 2 di 2"))
         ui.onNodeWithContentDescription("Apri profilo di Alex").performClick()
         waitFor(hasText("@alex@example.org"))
         ui.onNodeWithContentDescription("Indietro").performClick()
-        waitFor(hasContentDescription("Foto 2 di 2"))
+        waitFor(control("Foto 2 di 2"))
         ui.onNodeWithContentDescription("Fiume").assertExists()
         assertEquals(0, likes.get())
     }

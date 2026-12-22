@@ -191,7 +191,7 @@ class FullscreenTest {
         expandOrCollapse()
         ui.onNode(isDialog()).assertDoesNotExist()
         video.assertIsDisplayed()
-        ui.onNodeWithText("1 / 2").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Allegato 1 di 2").assertIsDisplayed()
         ui.runOnIdle {
             val player = players.single()
             assertFalse(player.playWhenReady)

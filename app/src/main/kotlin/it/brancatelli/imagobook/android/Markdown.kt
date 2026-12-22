@@ -6,12 +6,31 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import java.net.URI
+import java.net.URISyntaxException
 import java.util.BitSet
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.commonmark.node.*
 import org.commonmark.parser.Parser
 
 private val parser = Parser.builder().build()
+
+// Only explicit contacts, never a URL authority, dial sequences or control characters.
+private val phone = Regex("""\+?[0-9() .-]+""")
+private val mailbox = Regex("""[^@\s/:,?]+@[^@\s/:,?]+""")
+
+internal fun contactUrl(raw: String): String? {
+    val scheme = raw.substringBefore(':').lowercase()
+    if (scheme != "tel" && scheme != "mailto") return null
+    val uri = try { URI(raw) } catch (_: URISyntaxException) { return null }
+    if (!uri.isOpaque || uri.rawFragment != null) return null
+    val value = uri.schemeSpecificPart
+    if (value.any { it.isISOControl() }) return null
+    if (scheme == "tel") {
+        if (!phone.matches(value) || value.none { it in '0'..'9' }) return null
+    } else if (!value.substringBefore('?').split(',').all { mailbox.matches(it) }) return null
+    return "$scheme:${uri.rawSchemeSpecificPart}"
+}
 
 // Let a link read like the surrounding text while keeping touch and keyboard feedback.
 fun inlineLinkStyles(color: Color) = TextLinkStyles(
@@ -79,8 +98,7 @@ fun markdown(source: String, color: Color, preview: Boolean, baseUri: String? = 
         addLink(LinkAnnotation.Clickable(plain.substring(range), styles) { navigate(link) }, range.first, range.last + 1)
     }
     if (!preview) for ((range, raw) in authored) {
-        val url = resolve(raw) ?: continue
-        if (!url.isHttps || url.username.isNotEmpty() || url.password.isNotEmpty()) continue
-        addLink(LinkAnnotation.Url(url.toString(), styles), range.first, range.last + 1)
+        val url = contactUrl(raw) ?: mediaUrl(resolve(raw)?.toString()) ?: continue
+        addLink(LinkAnnotation.Url(url, styles), range.first, range.last + 1)
     }
 }

@@ -120,6 +120,10 @@ class OpenBookTest {
         val post = decodePosts(data.toString()).single()
         assertTrue(post.gated)
         assertNull(post.visuals.first().safePreview)
+        val video = post.visuals.first()
+        assertNull(video.copy(preview = video.url + "#t=1").safePreview)
+        assertNull(video.copy(url = video.url + "#t=1").safePreview)
+        assertEquals(video.url + "?poster", video.copy(preview = video.url + "?poster").safePreview)
         assertEquals(3, post.attachments.size)
         assertEquals(listOf("video/mp4","image/jpeg"), post.visuals.map { it.mime })
     }

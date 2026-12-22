@@ -13,6 +13,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.decode.DataSource
 import coil3.intercept.Interceptor
+import coil3.request.ErrorResult
 import coil3.request.SuccessResult
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.*
@@ -29,13 +30,15 @@ class WarningTest {
         "Avviso", listOf(photo), false, null)
     private val posts = mutableStateOf((0..10).map {
         if (it == 4) warned else warned.copy(id = "post-$it", content = "Post $it",
-            gated = false, attachments = listOf(photo.copy(url = "https://example.org/$it", alt = "Foto $it")))
+            gated = false, attachments = listOf(photo.copy(url = "https://example.org/$it", preview = null, alt = "Foto $it")))
     })
 
     @Before fun start() {
         val loader = ImageLoader.Builder(app).components {
             add(Interceptor { chain ->
                 requests.add(chain.request.data.toString())
+                if (chain.request.data.toString().endsWith("/broken"))
+                    return@Interceptor ErrorResult(null, chain.request, java.io.IOException("No preview"))
                 SuccessResult(ColorImage(0xff6090ab.toInt(), 1000, 800), chain.request, DataSource.MEMORY)
             })
         }.build()
@@ -64,7 +67,8 @@ class WarningTest {
         if (Build.VERSION.SDK_INT >= 31) ui.waitUntil(5000) { photo.preview in requests }
         assertFalse(photo.url in requests)
         reveal()
-        ui.waitUntil(5000) { photo.url in requests }
+        ui.waitUntil(5000) { photo.preview in requests }
+        assertFalse(photo.url in requests)
         ui.onNodeWithContentDescription("Nascondi contenuto").performClick()
         reveal()
         ui.onNode(list).performScrollToIndex(8)
@@ -72,6 +76,17 @@ class WarningTest {
         ui.onNode(list).performScrollToIndex(4)
         ui.onNode(cover).assertIsDisplayed()
         ui.onNodeWithText("Testo protetto").assertDoesNotExist()
+    }
+
+    @Test fun brokenPreviewCanOnlyFallBackToOriginalAfterReveal() {
+        val preview = "https://example.org/broken"
+        ui.runOnIdle { posts.value = listOf(warned.copy(attachments = listOf(photo.copy(preview = preview)))) }
+        ui.onNode(cover).assertIsDisplayed()
+        if (Build.VERSION.SDK_INT >= 31) ui.waitUntil(5000) { preview in requests }
+        assertFalse(photo.url in requests)
+        ui.onNode(cover).performClick()
+        ui.waitUntil(5000) { photo.url in requests }
+        ui.onNodeWithContentDescription("Foto protetta").assertIsDisplayed()
     }
 
     @Test fun remotePhotoCanUseTheOriginalAsPreviewButChangedContentRequiresAnotherTap() {

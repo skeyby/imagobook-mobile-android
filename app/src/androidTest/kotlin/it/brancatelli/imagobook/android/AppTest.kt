@@ -4,9 +4,14 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -40,13 +45,48 @@ class AppTest {
         ui.onNodeWithText(post.content).assertDoesNotExist()
         ui.onNodeWithText("Mostra contenuto").performClick()
         ui.onNodeWithText(post.content).assertExists()
-        ui.onNodeWithContentDescription("Successivo").performClick()
-        ui.onNodeWithText("2 / 2").assertExists()
+        ui.onNodeWithContentDescription("Allegato successivo").performClick()
+        ui.onNodeWithContentDescription("Allegato 2 di 2").assertExists()
         ui.runOnIdle { visible.value = false }
         ui.waitForIdle()
         ui.runOnIdle { visible.value = true }
         ui.onNodeWithText(post.content).assertDoesNotExist()
         ui.onNodeWithText("Avviso").assertExists()
+    }
+
+    @Test fun readingLinksPrepareExternalActionsWithoutCallingOrSending() {
+        for ((url, action) in listOf("tel:+39061234567" to Intent.ACTION_DIAL,
+            "mailto:alex@example.org?subject=Test" to Intent.ACTION_SENDTO,
+            "https://example.org/photo" to Intent.ACTION_VIEW)) {
+            val intent = requireNotNull(readingIntent(url))
+            assertEquals(action, intent.action)
+            assertEquals(url, intent.dataString)
+            assertNull(intent.extras)
+        }
+        for (url in listOf("file:///data", "intent://dial", "http://example.org", "tel:*123%23",
+            "mailto:", "https://user@example.org", OAuth.REDIRECT)) assertNull(readingIntent(url))
+    }
+
+    @Test fun contactLinksOnlyOpenOnTap() {
+        val intents = mutableListOf<Intent>()
+        val handler = object : UriHandler {
+            override fun openUri(uri: String) { intents.add(requireNotNull(readingIntent(uri))) }
+        }
+        ui.setContent {
+            CompositionLocalProvider(LocalUriHandler provides handler) {
+                RichText("[Scrivi](mailto:alex@example.org) [Chiama](tel:+39061234567)", { error("Social link") })
+            }
+        }
+        val node = ui.onNodeWithText("Scrivi Chiama", useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue(intents.isEmpty())
+        for (index in listOf(2, 9)) {
+            val point = layouts.single().getBoundingBox(index).center
+            node.performTouchInput { click(point) }
+            ui.waitForIdle()
+        }
+        assertEquals(listOf(Intent.ACTION_SENDTO, Intent.ACTION_DIAL), intents.map { it.action })
     }
 
     @Test fun callbackResolvesToOurActivityAndRecreationKeepsAddress() {

@@ -31,8 +31,6 @@
     <string name="reveal">Mostra contenuto</string>
     <string name="hide">Nascondi contenuto</string>
     <string name="position">%1$d / %2$d</string>
-    <string name="previous">Precedente</string>
-    <string name="next">Successivo</string>
     <string name="liked">Mi piace</string>
     <string name="photo">Foto</string>
     <string name="video">Video</string>
@@ -56,6 +54,7 @@
     <string name="photo_position">Foto %1$d di %2$d</string>
     <string name="attachment_position">Allegato %1$d di %2$d</string>
     <string name="attachment_unavailable">Allegato non disponibile</string>
+    <string name="link_unavailable">Nessuna app disponibile per aprire il collegamento.</string>
     <string name="comments_unsupported">Questa istanza non rende disponibili i commenti per questo post.</string>
     <string name="remote_comments">Le conversazioni remote possono essere incomplete.</string>
     <string name="edited">Modificato</string>

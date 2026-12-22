@@ -41,6 +41,19 @@ class DiscoveryTest {
         }
     }
 
+    @Test fun contactLinksAreExplicitAndOnlyActiveInFullText() {
+        val source = "[Scrivi](MAILTO:alex+foto@example.org?subject=Un%20viaggio) " +
+            "[Chiama](tel:+39-06-1234567) [vuoto](mailto:?subject=Test) [no](tel://host/123) " +
+            "[no](tel:%2A123%23) [no](mailto:alex@example.org%0A) [no](sms:1234) " +
+            "[no](mailto://name@host) [no](tel:+) [no](tel:123,456) `[codice](tel:123)`"
+        for (preview in listOf(true, false)) {
+            val text = markdown(source, Color.Black, preview, "https://example.org/post") {}
+            val links = text.getLinkAnnotations(0, text.length).map { (it.item as LinkAnnotation.Url).url }
+            val expected = listOf("mailto:alex+foto@example.org?subject=Un%20viaggio", "tel:+39-06-1234567")
+            assertEquals(if (preview) emptyList() else expected, links)
+        }
+    }
+
     @Test fun relativeLinksUseTheContentOriginAndKeepUnsafeDestinationsInert() {
         val source = "[leggi](../articolo) ![foto](img.jpg) [#Lago](/tags/lago) " +
             "[no](javascript:alert) [no](//user:password@other.example/) [no](http://other.example)"
