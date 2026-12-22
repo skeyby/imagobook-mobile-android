@@ -28,12 +28,20 @@ class BrowseTest {
     private val post = "01900000-0000-7000-8000-000000000002"
     private val author = """{"personId":"$person","personUsername":"alex","personName":"Alex"}"""
     private val profile = """{"personId":"$person","personUsername":"alex","personDomain":"example.org",
+        "personStatus":"active","personAttributes":{"personSuspended":false,"personFollowApproval":false},
         "personProfile":{"personName":"Alex","personSummary":"Appunti di **viaggio**"}}"""
     private val comment = """{"commentId":"$person","commentPostId":"$post","commentParentId":null,
         "commentAuthor":$author,"commentContent":"Che bella luce!"}"""
+    private val profiles = AtomicInteger()
+    private val profilePages = AtomicInteger()
+    @Volatile private var headerFailure = false
+    @Volatile private var feedFailure = false
     private val likes = AtomicInteger()
     private val timelines = AtomicInteger()
     private val comments = AtomicInteger()
+    private val details = AtomicInteger()
+    @Volatile private var commentStatus = 200
+    @Volatile private var removed = false
     @Volatile private var changed = false
     @Volatile private var uncertain = false
     @Volatile private var limited = false
@@ -57,16 +65,31 @@ class BrowseTest {
         val api = OpenBook(Transport { request ->
             when (request.url.encodedPath) {
                 "/rest/v1/me" -> Reply(200, """{"myPerson":$profile}""")
-                "/rest/v1/persons/$person" -> Reply(200, profile)
-                POSTS -> {
-                    timelines.incrementAndGet()
-                    Reply(200, "[" + entry(false) + "]")
+                "/rest/v1/persons/$person" -> {
+                    profiles.incrementAndGet()
+                    if (headerFailure) Reply(503, "") else Reply(200, profile)
                 }
-                "/rest/v1/persons/$person/posts" -> Reply(200, "[" + entry(false) + "]")
-                "$POSTS/$post" -> if (limited) Reply(429, "") else Reply(200, entry(changed))
+                POSTS -> {
+                    val page = timelines.incrementAndGet()
+                    val data = entry(false).replace("Un viaggio", if (page == 1) "Un viaggio" else "Viaggio aggiornato")
+                    Reply(200, "[$data]")
+                }
+                "/rest/v1/persons/$person/posts" -> {
+                    profilePages.incrementAndGet()
+                    if (feedFailure) Reply(403, "") else Reply(200, "[" + entry(false) + "]")
+                }
+                "$POSTS/$post" -> {
+                    details.incrementAndGet()
+                    when {
+                        limited -> Reply(429, "")
+                        removed && comments.get() > 0 -> Reply(404, "")
+                        else -> Reply(200, entry(changed))
+                    }
+                }
                 "$POSTS/$post/comments" -> {
                     comments.incrementAndGet()
-                    Reply(200, "[$comment]")
+                    if (commentStatus == 404) changed = true
+                    Reply(commentStatus, "[$comment]")
                 }
                 "$POSTS/$post/like" -> {
                     if (limited) return@Transport Reply(429, "")
@@ -152,6 +175,44 @@ class BrowseTest {
         assertEquals(0, likes.get())
     }
 
+    @Test fun homeRefreshFromDetailDoesNotChangeTheOpenDiscussion() {
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText("Che bella luce!"))
+        ui.onNodeWithContentDescription("Account").performClick()
+        ui.onNodeWithText("example.org").assertExists()
+        ui.onNodeWithText("Aggiorna Home").performClick()
+        ui.waitUntil(5000) { timelines.get() == 2 }
+        ui.onNodeWithText("Che bella luce!").assertExists()
+        assertEquals(1, comments.get())
+        ui.onNodeWithContentDescription("Indietro").performClick()
+        waitFor(hasText("Viaggio aggiornato"))
+        assertEquals(2, timelines.get())
+    }
+
+    @Test fun failedHeaderCanRetryWithoutReplacingTheProfileFeed() {
+        headerFailure = true
+        ui.onNodeWithText("Alex").performClick()
+        waitFor(hasText("Riprova a caricare il profilo"))
+        ui.onNodeWithText("Un viaggio").assertExists()
+        headerFailure = false
+        ui.onNodeWithText("Riprova a caricare il profilo").performClick()
+        waitFor(hasText("@alex@example.org"))
+        assertEquals(2, profiles.get())
+        assertEquals(1, profilePages.get())
+    }
+
+    @Test fun failedProfileFeedRetainsHeaderAndRetriesOnlyPosts() {
+        feedFailure = true
+        ui.onNodeWithText("Alex").performClick()
+        waitFor(hasText("Riprova"))
+        ui.onNodeWithText("@alex@example.org").assertExists()
+        feedFailure = false
+        ui.onNodeWithText("Riprova").performClick()
+        waitFor(hasText("Un viaggio"))
+        assertEquals(1, profiles.get())
+        assertEquals(2, profilePages.get())
+    }
+
     @Test fun accountMenuOpensOwnProfile() {
         ui.onNodeWithContentDescription("Account").performClick()
         ui.onNode(hasText("Alex") and hasAnyAncestor(isPopup())).performClick()
@@ -166,8 +227,8 @@ class BrowseTest {
         val list = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         fun pull() = list.performTouchInput { swipeDown(startY = height * .25f, endY = height * .9f) }
         pull()
-        ui.waitUntil(5000) { timelines.get() == 2 }
-        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText("Viaggio aggiornato"))
+        ui.onNodeWithText("Viaggio aggiornato").performClick()
         waitFor(hasText("Che bella luce!"))
         changed = true
         pull()
@@ -181,6 +242,37 @@ class BrowseTest {
         waitFor(hasText("Che bella luce!"))
         assertEquals(2, timelines.get())
         assertEquals(0, likes.get())
+    }
+
+    @Test fun missingCommentsRecheckPostAndHonorTheNewWarning() {
+        commentStatus = 404
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText("Mostra contenuto"))
+        assertEquals(2, details.get())
+        assertEquals(1, comments.get())
+        ui.onNodeWithText("Un viaggio").assertDoesNotExist()
+        ui.onNodeWithText(app.getString(R.string.comments_unsupported)).assertDoesNotExist()
+    }
+
+    @Test fun unsupportedCommentsLeaveThePostVisibleWithoutRetrying() {
+        commentStatus = 405
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText(app.getString(R.string.comments_unsupported)))
+        ui.onNodeWithText("Un viaggio").assertExists()
+        ui.onNodeWithText("Riprova").assertDoesNotExist()
+        ui.onNodeWithText("Nessun commento disponibile.").assertDoesNotExist()
+        assertEquals(1, details.get())
+        assertEquals(1, comments.get())
+    }
+
+    @Test fun missingParentIsNotReportedAsAnUnsupportedCommentsEndpoint() {
+        commentStatus = 404
+        removed = true
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText("Riprova"))
+        ui.onNodeWithText("Un viaggio").assertDoesNotExist()
+        ui.onNodeWithText(app.getString(R.string.comments_unsupported)).assertDoesNotExist()
+        assertEquals(2, details.get())
     }
 
     @Test fun changedWarningBlocksCommentRequestsAndCoverClearsTheThread() {

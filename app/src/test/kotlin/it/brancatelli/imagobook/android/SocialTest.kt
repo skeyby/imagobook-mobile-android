@@ -90,6 +90,20 @@ class SocialTest {
         }
     }
 
+    @Test fun followAvailabilityUsesBothStatusAndSuspension() {
+        val person = JSONObject(fixture("person"))
+        val attributes = person.getJSONObject("personAttributes")
+        val api = OpenBook(Transport { Reply(200, person.toString()) })
+        attributes.put("personFollowApproval", true)
+        assertTrue(api.profile(session, personId).requiresApproval)
+        assertTrue(api.profile(session, personId).canRequest)
+        attributes.put("personSuspended", true)
+        assertFalse(api.profile(session, personId).canRequest)
+        attributes.put("personSuspended", false)
+        person.put("personStatus", "inactive")
+        assertFalse(api.profile(session, personId).canRequest)
+    }
+
     @Test fun identitiesAndCommentOwnerAreChecked() {
         val api = OpenBook(Transport {
             when {

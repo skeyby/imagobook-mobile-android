@@ -22,7 +22,10 @@ fun inlineLinkStyles(color: Color) = TextLinkStyles(
 )
 
 // Render Markdown as native text. Never interpret HTML or fetch a Markdown image.
-fun markdown(source: String, color: Color, preview: Boolean, navigate: (SocialLink) -> Unit): AnnotatedString = buildAnnotatedString {
+fun markdown(source: String, color: Color, preview: Boolean, baseUri: String? = null,
+             navigate: (SocialLink) -> Unit): AnnotatedString = buildAnnotatedString {
+    val base = mediaUrl(baseUri)?.toHttpUrlOrNull()
+    fun resolve(raw: String) = raw.toHttpUrlOrNull() ?: base?.resolve(raw)
     val excluded = BitSet()
     val authored = mutableMapOf<IntRange, String>()
     val styles = inlineLinkStyles(color)
@@ -69,14 +72,15 @@ fun markdown(source: String, color: Color, preview: Boolean, navigate: (SocialLi
         if (excluded.nextSetBit(range.first) in range) continue
         if (linked.nextSetBit(range.first) in range) {
             // Only a Markdown link labelled with exactly one hashtag can become an internal link.
-            val url = authored[range]?.toHttpUrlOrNull() ?: continue
+            val url = authored[range]?.let(::resolve) ?: continue
             if (link !is SocialLink.Tag || url.username.isNotEmpty() || url.password.isNotEmpty()) continue
             authored.remove(range)
         }
         addLink(LinkAnnotation.Clickable(plain.substring(range), styles) { navigate(link) }, range.first, range.last + 1)
     }
     if (!preview) for ((range, raw) in authored) {
-        val url = mediaUrl(raw) ?: continue
-        addLink(LinkAnnotation.Url(url, styles), range.first, range.last + 1)
+        val url = resolve(raw) ?: continue
+        if (!url.isHttps || url.username.isNotEmpty() || url.password.isNotEmpty()) continue
+        addLink(LinkAnnotation.Url(url.toString(), styles), range.first, range.last + 1)
     }
 }

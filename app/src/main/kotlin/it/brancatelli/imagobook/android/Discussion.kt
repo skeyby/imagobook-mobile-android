@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 data class Comment(
     val id: String, val parent: String?, val author: Author, val content: String,
-    val attachments: List<Media> = emptyList()
+    val attachments: List<Media> = emptyList(), val uri: String? = null, val edited: Boolean = false
 )
 
 fun decodeComment(json: JSONObject, postId: String): Comment {
@@ -13,7 +13,7 @@ fun decodeComment(json: JSONObject, postId: String): Comment {
     return Comment(
         json.id("commentId"), json.text("commentParentId")?.let(::checkedId),
         author(json.getJSONObject("commentAuthor")), json.getString("commentContent"),
-        attachments(json.optJSONArray("commentAttachments"))
+        attachments(json.optJSONArray("commentAttachments")), json.text("commentUri"), json.text("commentEditedAt") != null
     )
 }
 
@@ -24,7 +24,8 @@ data class Discussion(
     val comments: List<Comment> = emptyList(),
     val next: HttpUrl? = null,
     private val cursors: Set<String> = emptySet(),
-    val finished: Boolean = false
+    val finished: Boolean = false,
+    val unsupported: Boolean = false
 ) {
     fun append(page: DiscussionPage): Discussion {
         val cursor = page.next?.queryParameter("after")?.lowercase()
@@ -62,6 +63,8 @@ data class Detail(
     val discussion: Discussion = Discussion()
 ) {
     val readable get() = post != null && (!post.gated || revealed)
+
+    fun refreshed(canonical: Post) = loaded(canonical).copy(revealed = revealed && post?.sameContent(canonical) == true)
 
     fun loaded(canonical: Post) = copy(
         post = canonical.copy(sharedBy = source.sharedBy),

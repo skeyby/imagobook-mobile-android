@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -56,28 +57,72 @@ fun NavigationBar(state: Screen, back: () -> Unit, account: @Composable () -> Un
 }
 
 @Composable
-fun AccountMenu(state: Screen, model: ImagoModel, expanded: Boolean, show: (Boolean) -> Unit, refresh: () -> Unit) {
-    val account = state.account
+fun AccountMenu(state: Screen, model: ImagoModel, expanded: Boolean, show: (Boolean) -> Unit) {
+    val account = model.account
+    val person = account.person
     val label = stringResource(R.string.account)
+    val host = remember(state.instance) { state.instance.removePrefix("https://").removeSuffix("/") }
     Box {
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { show(true) }
-            .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+            .clearAndSetSemantics {
+                contentDescription = label
+                person?.let { stateDescription = it.name }
+            }, contentAlignment = Alignment.Center) {
             CircleFrame(44.dp) {
-                if (account == null) Text("⋮") else Avatar(account, 44.dp)
+                if (person == null) Icon(painterResource(R.drawable.account), null) else Avatar(person, 44.dp)
             }
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { show(false) }) {
-            DropdownMenuItem(
-                text = { Text(account?.name ?: stringResource(R.string.account_missing),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
-                leadingIcon = { account?.let { Avatar(it, 32.dp) } },
-                enabled = account != null,
-                onClick = { show(false); account?.let(model::profile) }
-            )
-            HorizontalDivider()
-            DropdownMenuItem(text = { Text(stringResource(R.string.refresh)) },
-                onClick = { show(false); refresh() }, enabled = !state.loading)
-            DropdownMenuItem(text = { Text(stringResource(R.string.logout)) }, onClick = { model.disconnect() })
+        DropdownMenu(expanded = expanded, onDismissRequest = { show(false) },
+            modifier = Modifier.widthIn(min = 240.dp), shape = RoundedCornerShape(18.dp),
+            containerColor = captionPaper()) {
+            Text(host, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (person != null) {
+                AccountRow(person.name, icon = { Avatar(person, 28.dp) }) {
+                    show(false)
+                    model.profile(person)
+                }
+            } else if (account.loading) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+                    Text(stringResource(R.string.account_loading))
+                }
+            }
+            account.issue?.let { issue ->
+                Text(httpMessage(stringResource(R.string.account_missing), issue.status),
+                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp).widthIn(max = 300.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AccountRow(stringResource(R.string.account_retry), icon = {
+                    Icon(painterResource(R.drawable.refresh), null)
+                }, onClick = model::loadAccount)
+            }
+            AccountRow(stringResource(if (state.key == 0) R.string.refresh else R.string.refresh_home),
+                enabled = !model.homeLoading, icon = { Icon(painterResource(R.drawable.refresh), null) }) {
+                show(false)
+                model.refreshHome()
+            }
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.error) {
+                AccountRow(stringResource(R.string.logout), icon = { Icon(painterResource(R.drawable.logout), null) }) {
+                    show(false)
+                    model.disconnect()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountRow(label: String, enabled: Boolean = true, icon: @Composable () -> Unit, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val color = LocalContentColor.current
+        CompositionLocalProvider(LocalContentColor provides if (enabled) color else color.copy(alpha = .4f)) {
+            Box(Modifier.size(28.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { icon() }
+            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp)
         }
     }
 }
@@ -92,7 +137,7 @@ fun ProfileHeader(profile: Profile?, tag: SocialLink.Tag?, target: FollowTarget?
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
             // Reserve the left slot on one's own profile to keep the portrait centered.
             if (target == null) Spacer(Modifier.size(52.dp))
-            else FollowButton(title, target, follow) { model.follow(target, it) }
+            else FollowButton(title, target, profile, follow) { model.follow(target, it) }
             CircleFrame(88.dp) {
                 if (profile != null) Avatar(profile.author, 88.dp)
                 else Icon(painterResource(R.drawable.hashtag), null)
@@ -124,34 +169,63 @@ fun ProfileHeader(profile: Profile?, tag: SocialLink.Tag?, target: FollowTarget?
                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
             profile.biography?.let {
-                SelectionContainer { RichText(it, model::navigate, Modifier.fillMaxWidth(), small = true) }
+                SelectionContainer { RichText(it, model::navigate, Modifier.fillMaxWidth(), small = true, baseUri = profile.uri) }
             }
         }
     }
 }
 
 @Composable
-private fun FollowButton(title: String, target: FollowTarget, state: FollowState?, perform: (FollowStatus?) -> Unit) {
+private fun FollowButton(title: String, target: FollowTarget, profile: Profile?,
+                         state: FollowState?, perform: (FollowStatus?) -> Unit) {
     val status = state?.status
     var confirm by remember(target, status) { mutableStateOf(false) }
+    var menu by remember(target, status) { mutableStateOf(false) }
     val pending = status == FollowStatus.PENDING
+    val blocked = status == FollowStatus.NONE && profile?.canRequest == false
     val unavailable = state?.issue == FollowIssue.UNAVAILABLE
     val busy = state == null || state.busy
     val (icon, label) = when {
+        blocked -> R.drawable.follow_blocked to R.string.follow_disabled
         unavailable -> R.drawable.follow_add to R.string.follow_disabled
         status == null -> R.drawable.refresh to R.string.check_follow
         pending -> R.drawable.follow_pending to R.string.follow_pending
         status == FollowStatus.ACCEPTED -> R.drawable.follow_check to R.string.unfollow
+        profile?.requiresApproval == true -> R.drawable.follow_person to R.string.follow_request
         target is FollowTarget.Person -> R.drawable.follow_person to R.string.follow
         else -> R.drawable.follow_add to R.string.follow
     }
-    CircleFrame(52.dp, Modifier.clickable(enabled = !busy && !unavailable, role = Role.Button) {
-        if (status == null || status == FollowStatus.NONE) perform(status)
-        else confirm = true
-    }) {
-        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
-        else Icon(painterResource(icon), stringResource(label),
-            tint = LocalContentColor.current.copy(alpha = if (unavailable) .4f else 1f))
+    Box {
+        CircleFrame(52.dp, Modifier.clickable(enabled = !busy && !unavailable, role = Role.Button) {
+            when {
+                blocked -> menu = true
+                status == null || status == FollowStatus.NONE -> perform(status)
+                profile != null -> menu = true
+                else -> confirm = true
+            }
+        }) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+            else Icon(painterResource(icon), stringResource(label),
+                tint = LocalContentColor.current.copy(alpha = if (unavailable || blocked) .4f else 1f))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+            shape = RoundedCornerShape(16.dp), containerColor = captionPaper()) {
+            val heading = when {
+                blocked -> R.string.follow_disabled
+                pending -> R.string.follow_pending
+                else -> R.string.follow_accepted
+            }
+            Text(stringResource(heading), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleSmall)
+            DropdownMenuItem(text = { Text(stringResource(R.string.follow_refresh)) }, enabled = !busy,
+                onClick = { menu = false; perform(null) })
+            if (pending || status == FollowStatus.ACCEPTED) {
+                DropdownMenuItem(text = {
+                    Text(stringResource(if (pending) R.string.withdraw else R.string.unfollow),
+                        color = MaterialTheme.colorScheme.error)
+                }, enabled = !busy, onClick = { menu = false; confirm = true })
+            }
+        }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },

@@ -123,6 +123,39 @@ class AppTest {
         assertNull(store.restore().first)
     }
 
+    @Test fun retryAccountKeepsTheFeedAndReportsLoadingSeparately() {
+        val attempts = AtomicInteger()
+        val pages = AtomicInteger()
+        val release = CountDownLatch(1)
+        store.save(Session(base, "public", "dummy", null, Long.MAX_VALUE))
+        val model = ImagoModel(app, store, OpenBook(Transport {
+            when (it.url.encodedPath) {
+                "/rest/v1/me" -> if (attempts.incrementAndGet() == 1) Reply(503, "") else {
+                    release.await(8, TimeUnit.SECONDS)
+                    Reply(200, """{"myPerson":{"personId":"01900000-0000-7000-8000-000000000001",
+                        "personUsername":"alex","personProfile":{}}}""")
+                }
+                POSTS -> { pages.incrementAndGet(); Reply(200, "[]") }
+                else -> error("Unexpected request")
+            }
+        }))
+        main { model.start(null) }
+        ready(model)
+        ui.setContent { MaterialTheme { Browse(model.screen.collectAsState().value, model) } }
+        ui.waitUntil(5000) { pages.get() == 1 }
+        ui.onNodeWithContentDescription("Account").performClick()
+        ui.onNodeWithText("example.org").assertExists()
+        ui.onNodeWithText("HTTP 503", substring = true).assertExists()
+        try {
+            ui.onNodeWithText("Riprova a caricare l’account").performClick()
+            ui.onNodeWithText("Caricamento account…").assertExists()
+        } finally { release.countDown() }
+        ui.waitUntil(5000) { ui.onAllNodesWithText("alex").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, pages.get())
+        assertEquals(2, attempts.get())
+        store.clear()
+    }
+
     @Test fun homeReadsIdentityAndSkipsTextOnlyPage() {
         val id = "01900000-0000-7000-8000-000000000001"
         val author = """{"personId":"$id","personUsername":"alex"}"""

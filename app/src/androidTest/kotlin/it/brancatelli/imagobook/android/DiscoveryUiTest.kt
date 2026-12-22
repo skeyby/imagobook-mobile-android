@@ -26,13 +26,17 @@ class DiscoveryUiTest {
         "postAttachments":[{"mediaId":"$post","mediaMimeType":"video/mp4","mediaUrl":"invalid"}],
         "postMyInteractions":{"postLiked":false}}"""
     private val writes = CopyOnWriteArrayList<String>()
-    private var status = "none"
+    @Volatile private var status = "none"
+    @Volatile private var inactive = false
+    @Volatile private var approval = false
+    private val reads = CopyOnWriteArrayList<String>()
     @Volatile private var uncertain = false
     @Volatile private var unsupported = false
 
     @Before fun start() {
         store.save(Session(origin("https://example.org"), "public", "dummy", null, Long.MAX_VALUE))
         val api = OpenBook(Transport { request ->
+            if (request.method == "GET") reads.add(request.url.encodedPath)
             when (val path = request.url.encodedPath) {
                 "/rest/v1/me" -> Reply(200, """{"myPerson":{"personId":"$post","personUsername":"me","personProfile":{}}}""")
                 POSTS -> Reply(200, "[$entry]")
@@ -40,6 +44,8 @@ class DiscoveryUiTest {
                 "$POSTS/$post/comments" -> Reply(200, "[]")
                 "/rest/v1/search" -> Reply(200, """{"profiles":[$author]}""")
                 "/rest/v1/persons/$person" -> Reply(200, """{"personId":"$person","personUsername":"bea",
+                    "personStatus":"${if (inactive) "inactive" else "active"}",
+                    "personAttributes":{"personSuspended":false,"personFollowApproval":$approval},
                     "personDomain":"example.org","personProfile":{"personName":"Bea","personSummary":"#Lago"}}""")
                 "/rest/v1/persons/$person/posts", "/rest/v1/hashtags/lago/posts" -> Reply(200, "[]")
                 "/rest/v1/persons/$person/follow", "/rest/v1/hashtags/lago/follow" -> {
@@ -107,23 +113,39 @@ class DiscoveryUiTest {
         waitFor("Nessun commento disponibile.")
     }
 
+    @Test fun inactivePersonCanOnlyRefreshStatusOrRemoveExistingFollow() {
+        inactive = true
+        tap("@bea")
+        waitForAction("Follow non disponibile")
+        ui.onNodeWithContentDescription("Follow non disponibile").performClick()
+        ui.onNodeWithText("Segui").assertDoesNotExist()
+        val before = reads.size
+        status = "accepted"
+        ui.onNodeWithText("Aggiorna stato").performClick()
+        waitForAction("Smetti di seguire")
+        assertEquals(listOf("/rest/v1/persons/$person/follow"), reads.drop(before))
+        ui.onNodeWithContentDescription("Smetti di seguire").performClick()
+        ui.onNodeWithText("Smetti di seguire").performClick()
+        ui.onNodeWithText("Annulla").performClick()
+        assertTrue(writes.isEmpty())
+    }
+
     @Test fun mentionOpensExactProfileAndFailedFollowIsReadBeforeWithdrawal() {
+        approval = true
         tap("@bea")
         waitFor("@bea@example.org")
-        waitForAction("Segui")
+        waitForAction("Richiedi di seguire")
         ui.onNodeWithContentDescription("Condividi profilo").assertHasClickAction()
-        ui.onNodeWithContentDescription("Account").performClick()
-        ui.onNodeWithText("Aggiorna").performClick()
-        waitForAction("Segui")
         uncertain = true
-        ui.onNodeWithContentDescription("Segui").performClick()
+        ui.onNodeWithContentDescription("Richiedi di seguire").performClick()
         waitForAction("Verifica stato")
         ui.onNodeWithContentDescription("Verifica stato").performClick()
         waitForAction("Richiesta inviata")
         assertEquals(listOf("PUT"), writes.toList())
         ui.onNodeWithContentDescription("Richiesta inviata").performClick()
         ui.onNodeWithText("Ritira richiesta").performClick()
-        waitForAction("Segui")
+        ui.onNode(hasText("Ritira richiesta") and hasAnyAncestor(isDialog())).performClick()
+        waitForAction("Richiedi di seguire")
         assertEquals(listOf("PUT","DELETE"), writes.toList())
     }
 

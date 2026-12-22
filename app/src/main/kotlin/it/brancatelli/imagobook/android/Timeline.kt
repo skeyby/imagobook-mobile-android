@@ -65,7 +65,8 @@ fun JSONObject.text(key: String) = (opt(key) as? String)?.takeIf { it.isNotBlank
 fun JSONObject.required(key: String) = text(key) ?: throw Failure(Problem.SERVER)
 fun JSONObject.id(key: String) = checkedId(required(key))
 
-data class Profile(val author: Author, val handle: String, val biography: String?)
+data class Profile(val author: Author, val handle: String, val biography: String?,
+                   val canRequest: Boolean, val requiresApproval: Boolean, val uri: String?)
 
 fun mediaUrl(value: String?) = value?.toHttpUrlOrNull()?.takeIf {
     it.isHttps && it.username.isEmpty() && it.password.isEmpty()
@@ -88,9 +89,9 @@ data class Media(val id: String, val url: String, val preview: String?, val mime
 
 data class Post(val id: String, val author: Author, val content: String, val gated: Boolean,
                 val warning: String?, val attachments: List<Media>, val liked: Boolean, val sharedBy: Author?,
-                val likesCount: Int? = null) {
+                val likesCount: Int? = null, val uri: String? = null) {
     fun sameContent(other: Post) = id == other.id && gated == other.gated && warning == other.warning &&
-        content == other.content && attachments == other.attachments
+        content == other.content && uri == other.uri && attachments == other.attachments
 
     val visuals = attachments.filter { it.visual }
 }
@@ -116,7 +117,7 @@ fun decodePost(post: JSONObject) = Post(
     post.getBoolean("postCW"), post.text("postCWText"), attachments(post.optJSONArray("postAttachments")),
     post.getJSONObject("postMyInteractions").getBoolean("postLiked"),
     post.optJSONObject("postAnnounce")?.let { author(it.getJSONObject("announceAuthor")) },
-    post.optJSONObject("postCounters")?.optInt("postLikesCount", -1)?.takeIf { it >= 0 }
+    post.optJSONObject("postCounters")?.optInt("postLikesCount", -1)?.takeIf { it >= 0 }, post.text("postUri")
 )
 
 // One reader per feed. Advance through invisible pages, retaining the failed cursor for explicit retry.

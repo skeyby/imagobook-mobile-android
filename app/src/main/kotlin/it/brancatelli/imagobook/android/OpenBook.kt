@@ -226,7 +226,10 @@ class OpenBook(private val transport: Transport, private val now: () -> Long = S
         val username = obj.required("personUsername")
         val domain = obj.required("personDomain")
         if (mention != null && !mention.matches(username, domain)) throw Failure(Problem.UNAVAILABLE)
-        return Profile(person, "@$username@$domain", obj.getJSONObject("personProfile").text("personSummary"))
+        val attributes = obj.getJSONObject("personAttributes")
+        return Profile(person, "@$username@$domain", obj.getJSONObject("personProfile").text("personSummary"),
+            canRequest = obj.required("personStatus") == "active" && !attributes.getBoolean("personSuspended"),
+            requiresApproval = attributes.getBoolean("personFollowApproval"), uri = obj.text("personUri"))
     }
 
     fun resolve(session: Session, mention: SocialLink.Mention, beforeProfile: () -> Unit = {}): Profile {

@@ -41,6 +41,23 @@ class DiscoveryTest {
         }
     }
 
+    @Test fun relativeLinksUseTheContentOriginAndKeepUnsafeDestinationsInert() {
+        val source = "[leggi](../articolo) ![foto](img.jpg) [#Lago](/tags/lago) " +
+            "[no](javascript:alert) [no](//user:password@other.example/) [no](http://other.example)"
+        val base = "https://remote.example/posts/123"
+        val rendered = markdown(source, Color.Black, false, base) {}
+        val links = rendered.getLinkAnnotations(0, rendered.length).map { it.item }
+        assertEquals(listOf("https://remote.example/articolo", "https://remote.example/posts/img.jpg"),
+            links.filterIsInstance<LinkAnnotation.Url>().map { it.url })
+        assertEquals(1, links.filterIsInstance<LinkAnnotation.Clickable>().size)
+        val preview = markdown(source, Color.Black, true, base) {}
+        assertTrue(preview.getLinkAnnotations(0, preview.length).single().item is LinkAnnotation.Clickable)
+        for (invalid in listOf(null, "https://name@host.example/post", "file:///example")) {
+            val text = markdown("[no](../page)", Color.Black, false, invalid) {}
+            assertTrue(text.getLinkAnnotations(0, text.length).isEmpty())
+        }
+    }
+
     @Test fun malformedHandlesAndHashtagsStayPlain() {
         val text = "a@b.org @short @extra@example.org@tail @double@example..org @u@site:8080 " +
             "x#tag /#path ##two #"+ "a".repeat(101) + " ( @valid@site.org. ) #Città"

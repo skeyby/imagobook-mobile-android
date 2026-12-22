@@ -30,9 +30,9 @@ Le due guide di copertura riportano le stesse 21 combinazioni di metodo e percor
 
 | Area | Cosa resta da allineare su Android |
 | --- | --- |
-| Account | Aggiungere il dominio dell’istanza, distinguere caricamento ed errore di `/me` e consentire di riprovare il solo caricamento dell’account. Su iOS il menu permette di aggiornare la Home anche dalle schermate interne. |
-| Profili | Separare gli errori e i tentativi di ricarica del profilo da quelli del feed. Distinguere le richieste soggette ad approvazione, disabilitare le nuove richieste verso profili sospesi o inattivi e consentire di aggiornare il solo stato del follow dal menu del pulsante. |
-| Lettura | Risolvere i collegamenti Markdown relativi sulla base degli URI di post, profilo e commento. Distinguere le istanze senza supporto per i commenti dagli errori temporanei e ricontrollare il post in caso di 404 sui commenti. |
+| Commenti | iOS mostra foto e video in un carosello nella risposta. Android apre gli allegati tramite link. Oltre il terzo livello iOS indica anche il nome dell’autore del commento genitore. |
+| Collegamenti | Per i link esterni Markdown Android mantiene il requisito HTTPS. Il riferimento iOS permette anche HTTP, `mailto` e `tel`. |
+| Profili | Nel profilo Android compare il tipo dell’account se diverso da `person`. Su iOS il titolo, l’handle e la biografia bastano a identificare il profilo. |
 | CW | Su Android 10 e 11 il contenuto è coperto da uno sfondo opaco. La miniatura sfocata è disponibile da Android 12. |
 
 Scrittura e modifica dei commenti, creazione di caroselli, ricerca generale e notifiche sono rimandate anche nel riferimento iOS.

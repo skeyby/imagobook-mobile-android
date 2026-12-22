@@ -68,7 +68,7 @@ fun Browse(state: Screen, model: ImagoModel) {
 fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
     val home = state.key == 0
     val detail = state.detail
-    val target = state.followTarget
+    val target = state.followTarget(model.account.person)
     LaunchedEffect(target) {
         if (target != null) model.follow(target)
     }
@@ -118,7 +118,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
             (nearEnd || (detail?.readable == true && thread.isEmpty()))) model.load(false)
     }
     val accountMenu: @Composable () -> Unit = {
-        AccountMenu(state, model, menu, { menu = it }, model::refresh)
+        AccountMenu(state, model, menu) { menu = it }
     }
     Column(Modifier.fillMaxSize().background(background).safeDrawingPadding()) {
         if (!home) NavigationBar(state, back, accountMenu)
@@ -128,8 +128,21 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                 contentPadding = PaddingValues(top = if (home) 72.dp else 0.dp, bottom = if (home) 100.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(gap)) {
                 val tag = state.social as? SocialLink.Tag
-                if (state.profile != null || tag != null) item {
+                if (state.personId != null || state.social != null) item {
                     ProfileHeader(state.profile, tag, target, model)
+                    if (state.loadingProfile || state.profileIssue != null) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (state.loadingProfile) Text(stringResource(R.string.profile_loading))
+                            else state.profileIssue?.let { issue ->
+                                if (state.social is SocialLink.Mention && issue.problem == Problem.UNAVAILABLE)
+                                    Text(stringResource(R.string.mention_missing, state.social.handle))
+                                else Text(issue.problem.message(issue.status))
+                                TextButton(onClick = model::retryProfile, enabled = !state.loading) {
+                                    Text(stringResource(R.string.profile_retry))
+                                }
+                            }
+                        }
+                    }
                 }
                 items(posts, key = { it.id }) { post ->
                     val fullscreen = fullscreenPost == post.id
@@ -151,17 +164,21 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                         when {
                             state.loading -> CircularProgressIndicator()
                             state.error != null -> {
-                                if (state.social is SocialLink.Mention && state.profile == null && state.error == Problem.UNAVAILABLE)
-                                    Text(stringResource(R.string.mention_missing, state.social.handle))
-                                else Text(state.error.message(state.errorStatus))
+                                Text(state.error.message(state.errorStatus))
                                 TextButton(onClick = model::retry) {
                                     Text(stringResource(if (state.error == Problem.CURSOR) R.string.restart else R.string.retry))
                                 }
                             }
-                            detail?.readable == true && thread.isEmpty() && !state.more -> Text(stringResource(R.string.no_comments))
+                            detail?.readable == true && detail.discussion.unsupported ->
+                                Text(stringResource(R.string.comments_unsupported))
+                            detail?.readable == true && !state.more -> {
+                                if (thread.isEmpty()) Text(stringResource(R.string.no_comments))
+                                Text(stringResource(R.string.remote_comments), Modifier.padding(top = 12.dp),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             state.social is SocialLink.Tag && posts.isEmpty() && !state.more ->
                                 Text(stringResource(R.string.tag_empty, state.social.title))
-                            detail == null && posts.isEmpty() && !state.more ->
+                            detail == null && posts.isEmpty() && !state.more && state.profileIssue == null ->
                                 Text(stringResource(if (home) R.string.empty else R.string.profile_empty))
                         }
                     }
@@ -326,12 +343,12 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
             val appendix = Modifier.captionFrame(edge)
             if (inDetail) {
                 SelectionContainer {
-                    RichText(text, model::navigate, appendix.padding(horizontal = 12.dp, vertical = 8.dp), small = true)
+                    RichText(text, model::navigate, appendix.padding(horizontal = 12.dp, vertical = 8.dp), small = true, baseUri = post.uri)
                 }
             } else {
                 RichText(text, model::navigate, appendix.clickable(onClickLabel = stringResource(R.string.open_post)) {
                     model.detail(post, post.visuals.getOrNull(pager.currentPage)?.id.orEmpty())
-                }.padding(horizontal = 12.dp, vertical = 8.dp), small = true, preview = true)
+                }.padding(horizontal = 12.dp, vertical = 8.dp), small = true, preview = true, baseUri = post.uri)
             }
         }
         if (inDetail) {

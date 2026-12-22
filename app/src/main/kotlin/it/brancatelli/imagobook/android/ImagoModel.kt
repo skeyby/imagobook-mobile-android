@@ -1,7 +1,10 @@
 package it.brancatelli.imagobook.android
 
 import android.app.Application
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
@@ -17,6 +20,20 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 
+data class ReadIssue(val problem: Problem, val status: Int? = null)
+
+private fun Exception.readIssue(): ReadIssue = when (this) {
+    is CancellationException -> throw this
+    is Failure -> when (problem) {
+        Problem.SESSION, Problem.CLIENT, Problem.STORAGE, Problem.DENIED -> throw this
+        else -> ReadIssue(problem, status)
+    }
+    is IOException -> ReadIssue(Problem.NETWORK)
+    else -> ReadIssue(Problem.SERVER)
+}
+
+data class AccountState(val person: Author? = null, val loading: Boolean = false, val issue: ReadIssue? = null)
+
 data class Screen(
     val starting: Boolean = true,
     val instance: String = "",
@@ -26,7 +43,8 @@ data class Screen(
     val loading: Boolean = false,
     val error: Problem? = null,
     val errorStatus: Int? = null,
-    val account: Author? = null,
+    val profileIssue: ReadIssue? = null,
+    val loadingProfile: Boolean = false,
     val posts: List<Post> = emptyList(),
     val more: Boolean = false,
     val revision: Int = 0,
@@ -38,7 +56,7 @@ data class Screen(
     val reader: Timeline = Timeline(),
     val retryReset: Boolean = false
 ) {
-    val followTarget: FollowTarget? get() = when {
+    fun followTarget(account: Author?): FollowTarget? = when {
         social is SocialLink.Tag -> FollowTarget.Hashtag(social)
         profile != null && account != null && account.id != profile.author.id -> FollowTarget.Person(profile.author.id)
         else -> null
@@ -68,6 +86,12 @@ class ImagoModel(
     private val followJobs = mutableMapOf<FollowTarget, Job>()
     private var reactionRevision = 0L
     private var task: Job? = null
+    private var homeTask: Job? = null
+    private var accountTask: Job? = null
+    var account by mutableStateOf(AccountState())
+        private set
+    var homeLoading by mutableStateOf(false)
+        private set
     internal val composer = PostComposer(app, viewModelScope, worker, api, ::credentials,
         { state.value.connected && state.value.key == 0 }, ::disconnect, { load(true) })
 
@@ -76,6 +100,13 @@ class ImagoModel(
     private fun resetBrowsing() {
         composer.reset()
         history.clear()
+        accountTask?.cancel()
+        accountTask = null
+        account = AccountState()
+        homeTask?.cancel()
+        homeTask = null
+        homeLoading = false
+        task?.cancel()
         writes.values.forEach { it.cancel() }
         writes.clear()
         reactions.clear()
@@ -90,12 +121,25 @@ class ImagoModel(
         super.onCleared()
     }
 
-    private fun runWork(action: (Job) -> Screen) {
+    // A Home refresh can finish while a profile or post is still on top of it.
+    private fun display(screen: Screen) {
+        if (screen.connected && screen.key == 0) {
+            homeLoading = screen.loading
+            if (history.isNotEmpty()) {
+                history[0] = screen
+                return
+            }
+        }
+        state.value = screen
+    }
+
+    private fun runWork(stateBefore: Screen = state.value, action: (Job) -> Screen) {
         val expected = reactionRevision
-        val stateBefore = state.value
-        task?.cancel()
-        state.update { it.copy(loading = true, error = null, errorStatus = null, browser = null) }
-        task = viewModelScope.launch {
+        val home = stateBefore.connected && stateBefore.key == 0
+        if (home) homeTask?.cancel() else task?.cancel()
+        display(stateBefore.copy(loading = true, error = null, errorStatus = null, browser = null))
+        val job = viewModelScope.launch {
+            if (home) accountTask?.join()
             val result = withContext(worker) {
                 try {
                     action(coroutineContext.job)
@@ -109,7 +153,7 @@ class ImagoModel(
                         is java.security.GeneralSecurityException -> Problem.STORAGE
                         else -> Problem.SERVER
                     }
-                    val current = state.value.copy(errorStatus = (e as? Failure)?.status)
+                    val current = stateBefore.copy(errorStatus = (e as? Failure)?.status)
                     val instance = session?.instance ?: login?.instance
                     if (problem == Problem.CLIENT && instance != null) {
                         runCatching { store.register(instance.toString(), null) }
@@ -126,7 +170,7 @@ class ImagoModel(
                 }
             }
             if (!result.connected) resetBrowsing()
-            state.value = result.copy(loading = false)
+            display(result.copy(loading = false, loadingProfile = false))
             if (result.connected && expected == reactionRevision && result.error == null) {
                 val fresh = if (result.detail != null) {
                     if (result.detail.post !== stateBefore.detail?.post) listOfNotNull(result.detail.post) else emptyList()
@@ -137,6 +181,7 @@ class ImagoModel(
                 }
             }
         }
+        if (home) homeTask = job else task = job
     }
 
     fun start(callback: String?) {
@@ -150,7 +195,7 @@ class ImagoModel(
             val pending = login
             val initial = Screen(false, store.last())
             when {
-                signedIn != null -> initial.copy(connected = true, more = true)
+                signedIn != null -> initial.copy(instance = signedIn.instance.toString().removeSuffix("/"), connected = true, more = true)
                 pending == null -> initial
                 System.currentTimeMillis() - pending.started !in 0L..600_000L -> {
                     store.clear()
@@ -170,7 +215,7 @@ class ImagoModel(
                         login = null
                     }
                     persist(credentials)
-                    initial.copy(connected = true, more = true)
+                    initial.copy(instance = credentials.instance.toString().removeSuffix("/"), connected = true, more = true)
                 }
             }
         }
@@ -220,21 +265,45 @@ class ImagoModel(
         return api.refresh(current).also(::persist)
     }
 
+    fun loadAccount() {
+        if (!state.value.connected || account.loading) return
+        val previous = account.person
+        account = AccountState(previous, loading = true)
+        accountTask = viewModelScope.launch {
+            account = try {
+                AccountState(withContext(worker) { api.account(credentials()) })
+            } catch (e: Exception) {
+                ensureActive()
+                if (e is Failure && e.problem in listOf(Problem.SESSION, Problem.CLIENT, Problem.STORAGE, Problem.DENIED)) {
+                    disconnect(e.problem)
+                    return@launch
+                }
+                val issue = e.readIssue()
+                val retain = issue.problem != Problem.UNAVAILABLE && issue.problem != Problem.FORBIDDEN
+                AccountState(previous.takeIf { retain }, issue = issue)
+            }
+        }
+    }
+
+    fun refreshHome() {
+        val home = history.firstOrNull() ?: state.value
+        if (home.connected && home.key == 0 && !home.loading) loadFeed(home, reset = true)
+    }
+
     fun refresh() {
         val current = state.value
         if (!current.connected || current.loading) return
         val detail = current.detail
         if (detail == null) {
             load(true)
-            current.followTarget?.let { follow(it) }
+            current.followTarget(account.person)?.let { follow(it) }
             return
         }
         // A refresh must re-read the canonical post before loading any comments.
         state.value = current.copy(retryReset = true)
         runWork {
             val fresh = api.post(credentials(), detail.source.id)
-            val keepConsent = detail.revealed && detail.post?.sameContent(fresh) == true
-            val updated = detail.loaded(fresh).copy(revealed = keepConsent)
+            val updated = detail.refreshed(fresh)
             current.copy(detail = updated, more = updated.readable, error = null, errorStatus = null, retryReset = false)
         }
     }
@@ -247,28 +316,48 @@ class ImagoModel(
             loadDiscussion(current, current.detail, reset)
             return
         }
-        state.value = current.copy(retryReset = reset)
-        runWork { active ->
-            val profile = when {
-                !reset && current.profile != null -> current.profile
-                current.profile != null -> api.profile(credentials(), current.profile.author.id, current.social as? SocialLink.Mention)
-                current.social is SocialLink.Mention -> api.resolve(credentials(), current.social) { active.ensureActive() }
-                current.personId != null -> api.profile(credentials(), current.personId)
-                else -> null
+        loadFeed(current, reset, retry)
+    }
+
+    fun retryProfile() {
+        val current = state.value
+        if (!current.connected || current.loading || current.profileIssue == null) return
+        // A mention has no trusted feed until the handle resolves to a verified profile.
+        if (current.social is SocialLink.Mention) loadFeed(current, reset = true)
+        else runWork(current.copy(loadingProfile = true)) { active -> readProfile(current, active) }
+    }
+
+    private fun readProfile(current: Screen, active: Job): Screen {
+        val mention = current.social as? SocialLink.Mention
+        return try {
+            val person = if (mention != null) api.resolve(credentials(), mention) { active.ensureActive() }
+                else api.profile(credentials(), checkNotNull(current.personId))
+            current.copy(profile = person, profileIssue = null)
+        } catch (e: Exception) {
+            active.ensureActive()
+            val issue = e.readIssue()
+            val clear = mention != null || issue.problem == Problem.UNAVAILABLE || issue.problem == Problem.FORBIDDEN
+            current.copy(profile = current.profile.takeUnless { clear }, profileIssue = issue)
+        }
+    }
+
+    private fun loadFeed(current: Screen, reset: Boolean, retry: Boolean = false) {
+        if (current.key == 0 && (reset || account == AccountState())) loadAccount()
+        val mention = current.social is SocialLink.Mention
+        val header = (current.personId != null || mention) && !retry &&
+            (reset || current.profile == null && current.profileIssue == null)
+        runWork(current.copy(retryReset = reset, loadingProfile = header)) { active ->
+            val page = if (header) readProfile(current, active) else current
+            if (mention && page.profile == null) {
+                return@runWork page.copy(posts = emptyList(), more = false, reader = Timeline(),
+                    error = null, errorStatus = null, retryReset = false)
             }
             val source = when {
                 current.social is SocialLink.Tag -> Source.Hashtag(current.social)
-                profile != null -> Source.Person(profile.author.id)
+                current.personId != null -> Source.Person(current.personId)
+                mention -> Source.Person(checkNotNull(page.profile).author.id)
                 else -> Source.Home
             }
-            val account = if (source == Source.Home && (reset || current.account == null)) {
-                val auth = credentials()
-                try { api.account(auth) }
-                catch (e: Failure) {
-                    if (e.problem !in listOf(Problem.SERVER, Problem.UNAVAILABLE, Problem.FORBIDDEN)) throw e
-                    null
-                } catch (_: IOException) { null }
-            } else current.account
             val reader = if (reset) Timeline() else current.reader.snapshot()
             val posts = try {
                 reader.load {
@@ -277,19 +366,16 @@ class ImagoModel(
                 }
             } catch (e: Exception) {
                 active.ensureActive()
-                val problem = when (e) {
-                    is IOException -> Problem.NETWORK
-                    is Failure -> if (e.problem in listOf(Problem.SERVER, Problem.CURSOR)) e.problem else throw e
-                    else -> throw e
-                }
-                // Retry from the failed page, even after several pages containing no visual media.
-                return@runWork current.copy(account = account, profile = profile, error = problem,
-                    errorStatus = (e as? Failure)?.status,
-                    reader = if (reset) current.reader else reader, retryReset = reset)
+                val issue = e.readIssue()
+                val clear = issue.problem == Problem.UNAVAILABLE || issue.problem == Problem.FORBIDDEN ||
+                    mention && page.profile?.author?.id != current.profile?.author?.id
+                return@runWork page.copy(error = issue.problem, errorStatus = issue.status,
+                    posts = if (clear) emptyList() else current.posts,
+                    reader = if (reset) current.reader else reader, retryReset = reset || clear)
             }
-            current.copy(posts = if (reset) posts else current.posts + posts,
+            page.copy(posts = if (reset) posts else current.posts + posts,
                 revision = current.revision + if (reset) 1 else 0,
-                more = !reader.finished, error = null, account = account, profile = profile,
+                more = !reader.finished, error = null, errorStatus = null,
                 reader = reader, retryReset = false)
         }
     }
@@ -298,8 +384,8 @@ class ImagoModel(
         val current = state.value
         if (!current.connected) return
         task?.cancel()
-        history.addLast(current.copy(loading = false))
-        state.value = destination.copy(instance = current.instance, account = current.account, connected = true, starting = false,
+        history.addLast(if (current.key == 0) current else current.copy(loading = false, loadingProfile = false))
+        state.value = destination.copy(instance = current.instance, connected = true, starting = false,
             key = ++screenNumber, more = true)
         load(false)
     }
@@ -331,9 +417,31 @@ class ImagoModel(
             }
         } else if (detail.readable) {
             val thread = if (reset) Discussion() else detail.discussion
-            runWork {
-                val updated = thread.append(api.comments(credentials(), detail.source.id, thread.next))
-                current.copy(detail = detail.copy(discussion = updated), more = !updated.finished, error = null)
+            runWork { active ->
+                val updated = try {
+                    val page = api.comments(credentials(), detail.source.id, thread.next)
+                    detail.copy(discussion = thread.append(page))
+                } catch (e: Failure) {
+                    active.ensureActive()
+                    // A legacy comments endpoint and a deleted post can both return 404.
+                    val parent = when (e.status) {
+                        405, 501 -> detail
+                        404 -> {
+                            val fresh = try { api.post(credentials(), detail.source.id) }
+                            catch (error: Exception) {
+                                active.ensureActive()
+                                val issue = error.readIssue()
+                                if (issue.problem in listOf(Problem.UNAVAILABLE, Problem.FORBIDDEN)) throw error
+                                return@runWork current.copy(detail = detail.copy(discussion = Discussion()),
+                                    more = false, error = issue.problem, errorStatus = issue.status, retryReset = true)
+                            }
+                            detail.refreshed(fresh)
+                        }
+                        else -> throw e
+                    }
+                    parent.copy(discussion = Discussion(finished = true, unsupported = true))
+                }
+                current.copy(detail = updated, more = !updated.discussion.finished, error = null, errorStatus = null)
             }
         }
     }
@@ -359,8 +467,9 @@ class ImagoModel(
 
     fun follow(target: FollowTarget, expected: FollowStatus? = null) {
         val current = state.value
-        if (!current.connected || current.followTarget != target || target in followJobs) return
+        if (!current.connected || current.followTarget(account.person) != target || target in followJobs) return
         if (expected != null && follows[target]?.status != expected) return
+        if (expected == FollowStatus.NONE && target is FollowTarget.Person && current.profile?.canRequest != true) return
         follows[target] = FollowState(status = follows[target]?.status, busy = true)
         followJobs[target] = viewModelScope.launch {
             val updated = try {

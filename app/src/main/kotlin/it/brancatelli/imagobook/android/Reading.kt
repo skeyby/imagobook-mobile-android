@@ -43,7 +43,9 @@ fun CommentRow(row: ReplyRow, onProfile: (Author) -> Unit, navigate: (SocialLink
             Avatar(item.author, 32.dp)
             Text(item.author.name, style = MaterialTheme.typography.titleSmall)
         }
-        if (item.content.isNotBlank()) SelectionContainer { RichText(item.content, navigate) }
+        if (item.content.isNotBlank()) SelectionContainer { RichText(item.content, navigate, baseUri = item.uri) }
+        if (item.edited) Text(stringResource(R.string.edited), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         AttachmentLinks(item.attachments)
     }
 }
@@ -84,10 +86,10 @@ fun ReactionFeedback(reaction: Reaction, verify: () -> Unit) {
 
 @Composable
 fun RichText(source: String, navigate: (SocialLink) -> Unit, modifier: Modifier = Modifier,
-             small: Boolean = false, preview: Boolean = false) {
+             small: Boolean = false, preview: Boolean = false, baseUri: String? = null) {
     val color = LocalContentColor.current
     val currentNavigate by rememberUpdatedState(navigate)
-    val text = remember(source, color, preview) { markdown(source, color, preview) { currentNavigate(it) } }
+    val text = remember(source, color, preview, baseUri) { markdown(source, color, preview, baseUri) { currentNavigate(it) } }
     Text(text, modifier, style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
         maxLines = if (preview) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
 }

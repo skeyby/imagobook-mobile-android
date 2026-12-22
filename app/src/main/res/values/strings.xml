@@ -11,7 +11,15 @@
     <string name="cancel">Annulla accesso</string>
     <string name="continue_browser">Completa l’accesso nel browser.</string>
     <string name="account">Account</string>
-    <string name="account_missing">Profilo non disponibile</string>
+    <string name="account_missing">Impossibile caricare l’account.</string>
+    <string name="account_loading">Caricamento account…</string>
+    <string name="account_retry">Riprova a caricare l’account</string>
+    <string name="refresh_home">Aggiorna Home</string>
+    <string name="profile_loading">Caricamento profilo…</string>
+    <string name="profile_retry">Riprova a caricare il profilo</string>
+    <string name="follow_request">Richiedi di seguire</string>
+    <string name="follow_refresh">Aggiorna stato</string>
+    <string name="follow_accepted">Segui già questo profilo</string>
     <string name="refresh">Aggiorna</string>
     <string name="logout">Scollega istanza</string>
     <string name="retry">Riprova</string>
@@ -37,6 +45,9 @@
     <string name="detail">Post</string>
     <string name="open_post">Apri post</string>
     <string name="comments">Commenti</string>
+    <string name="comments_unsupported">Questa istanza non rende disponibili i commenti per questo post.</string>
+    <string name="remote_comments">Le conversazioni remote possono essere incomplete.</string>
+    <string name="edited">Modificato</string>
     <string name="no_comments">Nessun commento disponibile.</string>
     <string name="parent_missing">In risposta a un commento non disponibile</string>
     <string name="unavailable">Questo contenuto non è più disponibile.</string>

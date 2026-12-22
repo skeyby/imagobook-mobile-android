@@ -7,12 +7,12 @@ Il contratto di riferimento è `../openbook/docs/api/openapi.json`. L’inventar
 | `POST /oauth/register` | Registra un client pubblico per origine HTTPS. Conserva il client ID dopo il 201, anche alla disconnessione. |
 | `/oauth/authorize` | Percorso di autorizzazione definito nello schema OAuth. Browser, scope `api`, codice, state casuale e PKCE S256. |
 | `POST /oauth/token` | Scambio del codice o rinnovo in formato form. Il 200 deve contenere un Bearer valido con scadenza. Conserva il refresh token precedente se il rinnovo non ne restituisce uno nuovo. |
-| `GET /rest/v1/me` | Identità dal campo `myPerson`. Il menu consente di aggiornare anche se il profilo non è disponibile. |
+| `GET /rest/v1/me` | Identità dal campo `myPerson`. Il menu distingue caricamento ed errore e ripete la sola lettura dell’identità su richiesta. |
 | `GET /rest/v1/instance` | Prima di ogni invio legge i quattro valori di `instanceUploadLimits`. Verifica numero, dimensione del singolo allegato, disponibilità del video e lunghezza del multipart completo. Limiti mancanti o non validi bloccano l’invio. |
 | `POST /rest/v1/posts` | Multipart con parte JSON `post` senza nome file e un solo file `attachment1`. Didascalia anche vuota, visibilità esplicita, eventuali testo alternativo e coordinate. Il 201 conferma la pubblicazione, il 202 conferma solo la presa in carico. Nessuna ripetizione automatica. |
 | `GET /rest/v1/postPublication/{postPublicationId}` | Controllo manuale e periodico a ricevuta aperta. Ricostruisce l’URL sull’istanza autenticata e verifica l’ID restituito. Un errore di lettura conserva la ricevuta. Solo lo stato `failed` riabilita la bozza dopo il 202. |
 | `GET /rest/v1/posts` | Timeline personale con `engine=timeline`, `sort=postTimelineAt`, `direction=desc` e `limit=20`. Segue i link verificati e conserva i cursori originali. |
-| `GET /rest/v1/persons/{personId}` | Profilo dell’autore o del proprio account identificato da `/me`. Verifica l’identificativo restituito. |
+| `GET /rest/v1/persons/{personId}` | Profilo dell’autore o del proprio account identificato da `/me`. Verifica l’identificativo restituito. Usa `personStatus`, `personAttributes.personSuspended` e `personAttributes.personFollowApproval` per le nuove richieste di follow. |
 | `GET /rest/v1/persons/{personId}/posts` | Post e rilanci visibili sull’istanza, ordinati per `postTimelineAt` decrescente. Richiede `after` e `afterAt` nelle continuazioni. Rifiuta `engine`, `limit` e cambi di profilo. |
 | `GET /rest/v1/search` | Invia la menzione completa in `q` e `type=profile`. Richiede un unico ID per nome utente e dominio esatti, ignorando le maiuscole. Verifica nuovamente l’handle sul profilo. |
 | `GET /rest/v1/hashtags/{tag}/posts` | Nome minuscolo senza cancelletto. Ordine decrescente per `postPublishedAt`, limite 20 e cursore `after`. Rifiuta `engine`, `afterAt` e cambi di hashtag. |
@@ -21,7 +21,7 @@ Il contratto di riferimento è `../openbook/docs/api/openapi.json`. L’inventar
 | `GET /rest/v1/posts/{postId}` | Dettaglio canonico, verifica dell’identificativo e riconciliazione dei Mi piace. Il contesto del rilancio resta quello del feed di partenza. |
 | `PUT /rest/v1/posts/{postId}/like` | Aggiunge Mi piace senza payload. Solo 201 e 204 confermano lo stato. |
 | `DELETE /rest/v1/posts/{postId}/like` | Rimuove Mi piace senza payload. Solo 204 conferma la rimozione. Il 404 resta un errore. |
-| `GET /rest/v1/posts/{postId}/comments` | Commenti in lettura con `limit=20`, `sort=commentPublishedAt`, `direction=asc`. Verifica `commentPostId` su ogni risposta e segue il cursore `after` senza `afterAt`. |
+| `GET /rest/v1/posts/{postId}/comments` | Commenti in lettura con `limit=20`, `sort=commentPublishedAt`, `direction=asc`. Verifica `commentPostId` su ogni risposta e segue il cursore `after` senza `afterAt`. Un 404 richiede di ricontrollare il post. Un 405 o 501 indica commenti non supportati. |
 
 Un 401 sulle letture richiede un nuovo accesso. Un errore `invalid_client` invalida la registrazione locale per l’istanza interessata. Un 422 in paginazione consente di ricominciare dalla prima pagina. Le risposte private non vengono memorizzate su disco. Gli allegati usano richieste separate senza credenziali API.
 
