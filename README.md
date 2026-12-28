@@ -42,6 +42,8 @@ On Android 13 and later, choose English, Finnish or Italian in the system app la
 - A caption, audience and optional sensitive content warning apply to the entire carousel. The default audience is **Everyone**. **Everyone (outside World)** and **Followers only** are also available. Approximate location is optional and off by default.
 - Imported HEIC/HEIF photos are converted to JPEG copies. Drafts are temporary. When discarding one you can go straight back to media selection. The app checks instance limits before adding more files and again before upload. To stop an upload, tap **Stop upload** and confirm. Confirmed publication returns you to Home. Keep the receipt open to monitor video processing or check your profile later. If delivery is uncertain, check for duplicates before submitting again.
 
+In **Settings → Blocked accounts**, tap a name to open the profile. Tap the red lock beside the avatar and confirm to unblock the account.
+
 In Settings, **Delete account** requests a code by email. An eight-digit code and final confirmation are required. Deletion applies across apps. Signing out only clears the local session. If the result is uncertain, check the account on the instance website.
 
 See [product decisions](docs/KICKOFF.md), [architecture](docs/ARCHITECTURE.md), [API coverage](docs/API_COVERAGE.md) and [agent guidelines](AGENTS.md).

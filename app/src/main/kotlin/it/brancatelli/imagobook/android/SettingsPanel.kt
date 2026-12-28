@@ -60,8 +60,18 @@ internal class BlocksPanel : ActionPanel(R.string.blocked) {
         if (users != null && users.isEmpty()) Text(stringResource(R.string.blocked_empty))
         for (person in users.orEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (person.deleted) stringResource(R.string.deleted_author) else person.name, Modifier.weight(1f))
-                if (!person.deleted) BlockButton(model, person)
+                if (person.deleted) Text(stringResource(R.string.deleted_author), Modifier.weight(1f))
+                else {
+                    Row(Modifier.weight(1f).clickable(enabled = !busy, role = Role.Button) {
+                        model.showPanel(null)
+                        model.profile(person)
+                    }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Avatar(person, 44.dp)
+                        Text(person.name)
+                    }
+                    BlockButton(model, person)
+                }
             }
         }
         if (!busy && !model.blocksUnavailable && (next != null || error != null)) {

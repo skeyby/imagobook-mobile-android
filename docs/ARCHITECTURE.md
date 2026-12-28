@@ -43,7 +43,7 @@ Il riconoscimento di hashtag e menzioni avviene sul testo formattato e conserva 
 
 Per un profilo aperto tramite ID la scheda e la galleria hanno errori e tentativi separati. La galleria di una menzione richiede sempre una corrispondenza verificata. Un aggiornamento della menzione ricontrolla la corrispondenza e scarta la galleria precedente se il profilo non è più verificabile.
 
-Il menu del profilo raggruppa condivisioni e blocco. Mostra i puntini quando si può bloccare o sbloccare e l’icona di condivisione quando è disponibile solo quella funzione. Con un blocco in una delle due direzioni le condivisioni scompaiono. La conferma è sempre separata dal menu. Sulle foto lo sfondo traslucido del nome dell’autore segue il tema chiaro o scuro.
+Il menu del profilo raggruppa condivisioni e blocco. Mostra i puntini quando si può bloccare o sbloccare e l’icona di condivisione quando è disponibile solo quella funzione. Con un blocco in una delle due direzioni le condivisioni scompaiono. Il nome nell’elenco degli account bloccati apre il profilo. Se il blocco è nostro, un lucchetto rosso accanto all’avatar apre la stessa conferma di sblocco del menu. Se resta un blocco dell’altra persona, biografia, post e comando Segui restano nascosti. Sulle foto lo sfondo traslucido del nome dell’autore segue il tema chiaro o scuro.
 
 Lo stato del follow è condiviso per profilo o hashtag e indipendente dalla disponibilità del feed. Il profilo personale non presenta il comando. Prima della modifica il client rilegge la relazione e si ferma se lo stato è cambiato. Una modifica non confermata richiede una nuova lettura. La disconnessione annulla le operazioni e scarta gli stati della sessione.
 

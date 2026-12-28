@@ -74,7 +74,8 @@ class CameraCaptureTest {
     }
 
     private fun draft(): DraftFile {
-        ui.waitUntil(20000) { model.state?.busy == null }
+        // The camera callback can finish before Compose displays the draft toolbar.
+        waitForButton("Pubblica")
         assertNull(model.state!!.issue)
         ui.onNodeWithContentDescription("Pubblica").assertIsEnabled()
         return model.state!!.draft!!.media

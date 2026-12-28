@@ -50,6 +50,8 @@ class BrowseTest {
     @Volatile private var feedFailure = false
     @Volatile private var moderation = false
     @Volatile private var blocked = false
+    @Volatile private var blockedBy = false
+    private val unblocks = AtomicInteger()
     private val deletionCalls = AtomicInteger()
     @Volatile private var deletionStatus = 204
     private val sent = AtomicInteger()
@@ -93,14 +95,21 @@ class BrowseTest {
                     "instanceContactEmail":"info@example.org","instancePrivacyPolicyUrl":"https://example.org/privacy"}""")
                 "/rest/v1/me/blocks" -> Reply(200, if (blocked) "[" + author.replace(person, recipient).replace("Alex", "Sara") + "]" else "[]")
                 "/rest/v1/persons/$recipient/block" -> {
-                    blocked = request.method == "PUT"
-                    Reply(200, """{"blocking":$blocked,"blockedBy":false}""")
+                    when (request.method) {
+                        "PUT" -> blocked = true
+                        "DELETE" -> { unblocks.incrementAndGet(); blocked = false }
+                        else -> check(request.method == "GET")
+                    }
+                    Reply(200, """{"blocking":$blocked,"blockedBy":$blockedBy}""")
                 }
                 "$POSTS/$post/reports", "$POSTS/$post/comments/$person/reports" -> {
                     sent.incrementAndGet()
                     Reply(204, "")
                 }
                 "/rest/v1/me" -> Reply(200, """{"myPerson":$profile}""")
+                "/rest/v1/persons/$recipient" -> Reply(200, profile.replace(person, recipient)
+                    .replace("Alex", "Sara").replace("alex", "sara"))
+                "/rest/v1/persons/$recipient/posts" -> Reply(200, "[]")
                 "/rest/v1/persons/$person" -> {
                     profiles.incrementAndGet()
                     if (headerFailure) Reply(503, "") else Reply(200, profile)
@@ -253,13 +262,55 @@ class BrowseTest {
         assertNotNull(store.restore().first)
     }
 
+    private fun tap(text: String) {
+        val control = hasText(text) and hasClickAction()
+        waitFor(control)
+        ui.onNode(control).performClick()
+    }
+
+    private fun openBlockedProfile() {
+        blocked = true
+        ui.onNodeWithContentDescription("Account").performClick()
+        tap("Impostazioni")
+        waitFor(hasText("Imago Social"))
+        tap("Account bloccati")
+        tap("Sara")
+        waitFor(hasContentDescription("Sblocca Sara"))
+        ui.onNodeWithText("Account bloccato").assertIsDisplayed()
+        ui.onNodeWithText("Appunti di viaggio", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun profileLockConfirmsBeforeUnblockingAndReloadsProfile() {
+        openBlockedProfile()
+        snapshot("profile-lock")
+        val lock = ui.onNodeWithContentDescription("Sblocca Sara")
+        lock.performClick()
+        tap("Chiudi")
+        assertEquals(0, unblocks.get())
+        lock.performClick()
+        tap("Sblocca account")
+        waitFor(hasText("Account sbloccato"))
+        tap("Chiudi")
+        waitFor(hasText("Appunti di viaggio", substring = true))
+        lock.assertDoesNotExist()
+        assertEquals(1, unblocks.get())
+    }
+
+    @Test fun profileLockDisappearsWhenOnlyTheOtherPersonsBlockRemains() {
+        blockedBy = true
+        openBlockedProfile()
+        ui.onNodeWithContentDescription("Sblocca Sara").performClick()
+        tap("Sblocca account")
+        waitFor(hasText("Account sbloccato"))
+        tap("Chiudi")
+        waitFor(hasText("I post di questo profilo non sono disponibili."))
+        ui.onNodeWithContentDescription("Sblocca Sara").assertDoesNotExist()
+        ui.onNodeWithText("Appunti di viaggio", substring = true).assertDoesNotExist()
+        assertEquals(1, unblocks.get())
+    }
+
     @Test fun reportBlockAndUnblockInSettings() {
         moderation = true
-        fun tap(text: String) {
-            val control = hasText(text) and hasClickAction()
-            waitFor(control)
-            ui.onNode(control).performClick()
-        }
         ui.onNodeWithText("Un viaggio").performClick()
         waitFor(hasText("Che bella luce!"))
         ui.onNodeWithContentDescription("Azioni commento").performClick()

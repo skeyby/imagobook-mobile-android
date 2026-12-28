@@ -135,12 +135,23 @@ private fun AccountRow(label: String, enabled: Boolean = true, icon: @Composable
 fun ProfileHeader(profile: Profile?, tag: SocialLink.Tag?, target: FollowTarget?, model: ImagoModel) {
     val title = tag?.title ?: profile?.handle ?: return
     val follow = target?.let(model::followState)
+    val person = profile?.author
+    val relation = person?.let { model.relation(it.id) }
+    val canUnblock = person != null && relation?.blocking == true && !model.blocksUnavailable &&
+        person.canManageBlock(model.account.person, blocking = true)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
-            // Reserve the left slot on one's own profile to keep the portrait centered.
-            if (target == null) Spacer(Modifier.size(52.dp))
-            else FollowButton(title, target, profile, follow) { model.follow(target, it) }
+            when {
+                canUnblock -> CircleFrame(52.dp, Modifier.clickable(role = Role.Button) {
+                    model.showPanel(BlockPanel(person, false))
+                }) {
+                    Icon(painterResource(R.drawable.profile_lock), stringResource(R.string.unblock_named, person.name),
+                        Modifier.size(26.dp), tint = MaterialTheme.colorScheme.error)
+                }
+                target != null -> FollowButton(title, target, profile, follow) { model.follow(target, it) }
+                else -> Spacer(Modifier.size(52.dp))
+            }
             CircleFrame(88.dp) {
                 if (profile != null) Avatar(profile.author, 88.dp)
                 else Icon(painterResource(R.drawable.hashtag), null)
@@ -169,7 +180,10 @@ fun ProfileHeader(profile: Profile?, tag: SocialLink.Tag?, target: FollowTarget?
             profile.author.type?.takeUnless { it == "person" }?.let {
                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
-            profile.biography?.let {
+            if (relation?.restricted == true) {
+                Text(stringResource(if (relation.blocking) R.string.block_done else R.string.restricted_profile),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            } else profile.biography?.let {
                 SelectionContainer { RichText(it, model::navigate, Modifier.fillMaxWidth(), small = true, baseUri = profile.uri) }
             }
         }

@@ -197,8 +197,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                             }
                             state.social is SocialLink.Tag && posts.isEmpty() && !state.more ->
                                 Text(stringResource(R.string.tag_empty, state.social.title))
-                            limited -> Text(stringResource(R.string.restricted_profile))
-                            detail == null && posts.isEmpty() && !state.more && state.profileIssue == null ->
+                            !limited && detail == null && posts.isEmpty() && !state.more && state.profileIssue == null ->
                                 Text(stringResource(if (home) R.string.empty else R.string.profile_empty))
                         }
                     }
