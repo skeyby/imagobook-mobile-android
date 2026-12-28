@@ -40,8 +40,9 @@ class BrowseTest {
         {"mediaId":"$post","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/reply/b",
          "mediaWidth":1,"mediaHeight":1,"mediaAltText":"Bosco"}]"""
     @Volatile private var attachments = "[]"
+    @Volatile private var hidden = false
     private val comment get() = """{"commentId":"$person","commentPostId":"$post","commentParentId":null,
-        "commentAuthor":$author,"commentContent":"Che bella luce!","commentAttachments":$attachments}"""
+        "commentHidden":$hidden,"commentAuthor":$author,"commentContent":"Che bella luce!","commentAttachments":$attachments}"""
     private val profiles = AtomicInteger()
     private val profilePages = AtomicInteger()
     @Volatile private var headerFailure = false
@@ -277,12 +278,25 @@ class BrowseTest {
         assertEquals(0, likes.get())
     }
 
+    @Test fun hiddenReplyDoesNotExposeTextOrMedia() {
+        hidden = true
+        attachments = photos
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText("Commento oscurato"))
+        ui.onNodeWithText("Che bella luce!").assertDoesNotExist()
+        assertFalse(images.any { "/reply/" in it })
+        ui.waitForIdle()
+        snapshot("hidden")
+    }
+
     @Test fun missingCommentsRecheckPostAndHonorTheNewWarning() {
         commentStatus = 404
         ui.onNodeWithText("Un viaggio").performClick()
         waitFor(hasText("Mostra contenuto"))
         assertEquals(2, details.get())
         assertEquals(1, comments.get())
+        ui.onNodeWithContentDescription("Indietro").performClick()
+        waitFor(hasText("Mostra contenuto"))
         ui.onNodeWithText("Un viaggio").assertDoesNotExist()
         ui.onNodeWithText(app.getString(R.string.comments_unsupported)).assertDoesNotExist()
     }

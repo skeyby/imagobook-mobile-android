@@ -14,12 +14,14 @@ Confronto dei checkout locali. Partenza Android `f0c2a56` del 22 dicembre 2026 a
 
 Riferimenti iOS `6122b54`, `4179a3b`, `5569d2f`, `49b9586`. Primo blocco eseguibile senza scelte di prodotto.
 
-- [ ] In `Timeline.kt` gestire `personStatus` anche negli autori compatti, inclusi rilanci e commenti. Per `deleted` nascondere identità, avatar e navigazione anche con vecchi valori presenti. Distinguere inattivi, sconosciuti e campo assente. Verificare nome e username vuoti.
-- [ ] In `Discussion.kt` trattare `commentHidden` prima di costruire autore e allegati. Conservare posizione e risposte, senza profilo, testo originale, link, media o azioni. Una copia oscurata successiva deve sostituire quella visibile anche se l'ID è già noto.
-- [ ] Verificare `postCW=true` senza motivo, con testo vuoto o nullo. Coprire tutto il carosello, didascalia, metadati, citazioni e discussione. Prima del consenso ammettere solo la prima anteprima sfocata consentita. Invalidare il consenso se cambia la rappresentazione protetta.
-- [ ] Riconciliare il dettaglio canonico con Home, profili e hashtag, preservando posizione, rilancio e selezione. Evitare che vecchie pagine ripristinino contenuti, reazioni o permessi superati. Rimuovere contenuti non più accessibili su 403/404, gestire il 401 come problema di sessione e conservare le righe per errori temporanei.
-- [ ] Testare refresh durante paginazione, ripartenza dalla prima pagina dopo errore e isolamento tra feed. Conservare la distinzione Android tra aggiornamento locale e comando esplicito «Aggiorna Home».
-- [ ] Rivedere esempi, errori, sicurezza e paginazione del contratto. Aggiornare [copertura REST](API_COVERAGE.md), fixture e baseline con `--record` solo dopo gli adattamenti e i test. Distinguere le operazioni censite da quelle implementate.
+- [x] In `Timeline.kt` gestire `personStatus` anche negli autori compatti, inclusi rilanci e commenti. Per `deleted` nascondere identità, avatar e navigazione anche con vecchi valori presenti. Distinguere inattivi, sconosciuti e campo assente. Verificare nome e username vuoti.
+- [x] In `Discussion.kt` trattare `commentHidden` prima di costruire autore e allegati. Conservare posizione e risposte, senza profilo, testo originale, link, media o azioni. Una copia oscurata successiva deve sostituire quella visibile anche se l'ID è già noto.
+- [x] Verificare `postCW=true` senza motivo, con testo vuoto o nullo. Coprire tutto il carosello, didascalia, metadati, citazioni e discussione. Prima del consenso ammettere solo la prima anteprima sfocata consentita. Invalidare il consenso se cambia la rappresentazione protetta.
+- [x] Riconciliare il dettaglio canonico con Home, profili e hashtag, preservando posizione, rilancio e selezione. Evitare che vecchie pagine ripristinino contenuti, reazioni o permessi superati. Rimuovere contenuti non più accessibili su 403/404, gestire il 401 come problema di sessione e conservare le righe per errori temporanei.
+- [x] Testare refresh durante paginazione, ripartenza dalla prima pagina dopo errore e isolamento tra feed. Conservare la distinzione Android tra aggiornamento locale e comando esplicito «Aggiorna Home».
+- [x] Rivedere esempi, errori, sicurezza e paginazione del contratto. Aggiornare [copertura REST](API_COVERAGE.md), fixture e baseline con `--record` solo dopo gli adattamenti e i test. Distinguere le operazioni censite da quelle implementate.
+
+Verificati contratto, 38 test unitari, 19 test su emulatore, build debug e lint.
 
 ## 2. Lingue
 

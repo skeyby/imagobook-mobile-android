@@ -5,11 +5,15 @@ import org.json.JSONObject
 
 data class Comment(
     val id: String, val parent: String?, val author: Author, val content: String,
-    val attachments: List<Media> = emptyList(), val uri: String? = null, val edited: Boolean = false
+    val attachments: List<Media> = emptyList(), val uri: String? = null, val edited: Boolean = false, val hidden: Boolean = false
 )
 
 fun decodeComment(json: JSONObject, postId: String): Comment {
     if (json.id("commentPostId") != checkedId(postId)) throw Failure(Problem.SERVER)
+    if (json.optBoolean("commentHidden")) return Comment(
+        json.id("commentId"), json.text("commentParentId")?.let(::checkedId),
+        Author("", "", null, null), "", hidden = true
+    )
     return Comment(
         json.id("commentId"), json.text("commentParentId")?.let(::checkedId),
         author(json.getJSONObject("commentAuthor")), json.getString("commentContent"),
@@ -32,7 +36,11 @@ data class Discussion(
     fun append(page: DiscussionPage): Discussion {
         val cursor = page.next?.queryParameter("after")?.lowercase()
         val end = page.comments.isEmpty() || cursor == null || cursor in cursors
-        return Discussion((comments + page.comments).distinctBy { it.id }, if (end) null else page.next,
+        val merged = comments.associateByTo(linkedMapOf()) { it.id }
+        for (comment in page.comments) {
+            if (comment.hidden || comment.id !in merged) merged[comment.id] = comment
+        }
+        return Discussion(merged.values.toList(), if (end) null else page.next,
             if (cursor == null) cursors else cursors + cursor, end)
     }
 
@@ -50,7 +58,7 @@ data class Discussion(
                 if (!visited.add(row.comment.id)) continue
                 add(row)
                 for (child in children[row.comment.id].orEmpty().asReversed()) {
-                    pending.add(ReplyRow(child, row.depth + 1, false, row.comment.author.name))
+                    pending.add(ReplyRow(child, row.depth + 1, false, row.comment.author.name.takeIf { it.isNotBlank() }))
                 }
             }
         }

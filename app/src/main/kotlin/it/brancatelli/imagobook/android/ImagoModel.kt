@@ -86,6 +86,8 @@ class ImagoModel(
     private val followJobs = mutableMapOf<FollowTarget, Job>()
     private var reactionRevision = 0L
     private var task: Job? = null
+    // Home is the only feed allowed to complete underneath another screen.
+    private val pendingHomeDetails = mutableMapOf<String, Post?>()
     private var homeTask: Job? = null
     private var accountTask: Job? = null
     var account by mutableStateOf(AccountState())
@@ -100,6 +102,7 @@ class ImagoModel(
     private fun resetBrowsing() {
         composer.reset()
         history.clear()
+        pendingHomeDetails.clear()
         accountTask?.cancel()
         accountTask = null
         account = AccountState()
@@ -136,7 +139,10 @@ class ImagoModel(
     private fun runWork(stateBefore: Screen = state.value, action: (Job) -> Screen) {
         val expected = reactionRevision
         val home = stateBefore.connected && stateBefore.key == 0
-        if (home) homeTask?.cancel() else task?.cancel()
+        if (home) {
+            homeTask?.cancel()
+            pendingHomeDetails.clear()
+        } else task?.cancel()
         display(stateBefore.copy(loading = true, error = null, errorStatus = null, browser = null))
         val job = viewModelScope.launch {
             if (home) accountTask?.join()
@@ -170,12 +176,24 @@ class ImagoModel(
                 }
             }
             if (!result.connected) resetBrowsing()
-            display(result.copy(loading = false, loadingProfile = false))
+            val canonical = result.detail
+            if (canonical != null && (result.error in listOf(Problem.UNAVAILABLE, Problem.FORBIDDEN) ||
+                    result.error == null && canonical.post !== stateBefore.detail?.post)) {
+                val id = canonical.source.id
+                for (i in history.indices) history[i] = history[i].reconcile(id, canonical.post)
+                if (homeLoading) pendingHomeDetails[id] = canonical.post
+            }
+            var completed = result.copy(loading = false, loadingProfile = false)
+            if (home) {
+                for ((id, post) in pendingHomeDetails) completed = completed.reconcile(id, post)
+                pendingHomeDetails.clear()
+            }
+            display(completed)
             if (result.connected && expected == reactionRevision && result.error == null) {
                 val fresh = if (result.detail != null) {
                     if (result.detail.post !== stateBefore.detail?.post) listOfNotNull(result.detail.post) else emptyList()
-                } else if (result.revision != stateBefore.revision) result.posts
-                else result.posts.drop(stateBefore.posts.size)
+                } else if (completed.revision != stateBefore.revision) completed.posts
+                else completed.posts.drop(stateBefore.posts.size)
                 for (post in fresh) {
                     if (post.id !in writes) reactions[post.id] = Reaction(post)
                 }
@@ -391,7 +409,7 @@ class ImagoModel(
     }
 
     fun profile(author: Author) {
-        if (state.value.profile?.author?.id != author.id) open(Screen(personId = author.id))
+        if (!author.deleted && state.value.profile?.author?.id != author.id) open(Screen(personId = author.id))
     }
 
     fun navigate(link: SocialLink) {
@@ -525,4 +543,12 @@ class ImagoModel(
             reactions[post.id] = updated
         }
     }
+}
+
+internal fun Screen.reconcile(id: String, fresh: Post?): Screen {
+    if (detail != null) return this
+    return copy(posts = posts.mapNotNull { old ->
+        if (old.id != id) old
+        else fresh?.takeIf { it.visuals.isNotEmpty() }?.copy(sharedBy = old.sharedBy)
+    })
 }

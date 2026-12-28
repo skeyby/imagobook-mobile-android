@@ -16,6 +16,33 @@ class OpenBookTest {
         assertEquals(problem, assertThrows(Failure::class.java) { block() }.problem)
     }
 
+    @Test fun hiddenDuplicateRedactsOldContentAndPreservesChildren() {
+        val json = JSONObject(fixture("comment"))
+        val normal = decodeComment(json, after)
+        val child = normal.copy(id = after, parent = normal.id)
+        val hidden = decodeComment(json.put("commentHidden", true).put("commentAttachments", JSONArray("[{}]")), after)
+        val thread = Discussion(listOf(normal, child)).append(DiscussionPage(listOf(hidden, normal), null))
+        assertEquals(listOf(hidden, child), thread.rows().map { it.comment })
+        assertNull(thread.rows().last().parentName)
+        assertTrue(hidden.hidden && hidden.content.isEmpty() && hidden.author.name.isEmpty() && hidden.uri == null)
+    }
+
+    @Test fun deletedReferenceAndCanonicalWarningReplaceStaleFeedData() {
+        val json = JSONObject(fixture("post-created"))
+        json.put("postAttachments", JSONArray().put(JSONObject().put("mediaId", after)
+            .put("mediaMimeType", "image/avif").put("mediaUrl", "https://example.org/a")))
+        val old = decodePost(json)
+        val feed = Screen(posts = listOf(old.copy(sharedBy = old.author)))
+        val person = json.getJSONObject("postAuthor")
+        person.put("personStatus", "deleted")
+        val fresh = decodePost(json.put("postCW", true).put("postCWText", JSONObject.NULL))
+        assertTrue(fresh.author.deleted && fresh.author.name.isEmpty() && fresh.author.avatar == null)
+        assertTrue(fresh.gated && fresh.warning == null)
+        assertEquals(fresh.copy(sharedBy = old.author), feed.reconcile(old.id, fresh).posts.single())
+        assertTrue(feed.reconcile(old.id, null).posts.isEmpty())
+        assertEquals("future", author(person.put("personStatus", "future")).status)
+    }
+
     @Test fun onlyHttpsOrigins() {
         assertEquals(base, origin(" social.example.org "))
         for (bad in listOf("http://x.test", "https://x.test/profile", "https://user@x.test",

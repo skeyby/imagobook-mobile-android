@@ -273,12 +273,12 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    Row(Modifier.clip(CircleShape).background(shade).clickable { model.profile(post.author) }
+                    Row(Modifier.clip(CircleShape).background(shade).clickable(enabled = !post.author.deleted) { model.profile(post.author) }
                         .padding(start = 5.dp, end = 9.dp, top = 5.dp, bottom = 5.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         CompositionLocalProvider(LocalContentColor provides Color.White) {
-                            Avatar(post.author, 24.dp)
-                            Text(post.author.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            if (!post.author.deleted) Avatar(post.author, 24.dp)
+                            Text(if (post.author.deleted) stringResource(R.string.deleted_author) else post.author.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -305,7 +305,7 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
             TextButton(onClick = { reveal(false) }) { Text(stringResource(R.string.hide)) }
         }
         if (inDetail && post.visuals.isEmpty()) {
-            Text(post.author.name, Modifier.clickable { model.profile(post.author) }.padding(16.dp),
+            Text(if (post.author.deleted) stringResource(R.string.deleted_author) else post.author.name, Modifier.clickable(enabled = !post.author.deleted) { model.profile(post.author) }.padding(16.dp),
                 style = MaterialTheme.typography.titleMedium)
         }
         if (!inDetail || post.content.isNotBlank()) {
@@ -321,7 +321,7 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
             }
         }
         if (inDetail) {
-            post.sharedBy?.let {
+            post.sharedBy?.takeUnless { it.deleted }?.let {
                 Text(stringResource(R.string.shared_by, it.name), Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.bodySmall)
             }

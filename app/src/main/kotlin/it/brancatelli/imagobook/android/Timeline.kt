@@ -72,11 +72,18 @@ fun mediaUrl(value: String?) = value?.toHttpUrlOrNull()?.takeIf {
     it.isHttps && it.username.isEmpty() && it.password.isEmpty()
 }?.toString()
 
-data class Author(val id: String, val name: String, val avatar: String?, val type: String?)
+data class Author(val id: String, val name: String, val avatar: String?, val type: String?, val status: String? = null) {
+    val deleted get() = status == "deleted"
+}
 fun author(person: JSONObject, full: Boolean = false): Author {
+    val status = person.text("personStatus")
+    if (status == "deleted") {
+        if (full) throw Failure(Problem.UNAVAILABLE)
+        return Author(person.id("personId"), "", null, null, status)
+    }
     val profile = if (full) person.getJSONObject("personProfile") else person
     return Author(person.id("personId"), profile.text("personName") ?: person.required("personUsername"),
-        mediaUrl(profile.text("personAvatar")), person.text("personType"))
+        mediaUrl(profile.text("personAvatar")), person.text("personType"), status)
 }
 
 data class Media(val id: String, val url: String, val preview: String?, val mime: String,

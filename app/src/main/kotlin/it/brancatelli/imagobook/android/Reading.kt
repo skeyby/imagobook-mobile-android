@@ -86,6 +86,12 @@ internal fun CommentRow(
     active: Boolean, fullscreen: Boolean, onFullscreen: (Boolean) -> Unit
 ) {
     val item = row.comment
+    if (item.hidden) {
+        Text(stringResource(R.string.hidden_comment), Modifier.testTag(row.key)
+            .padding(start = (16 + 12 * row.depth.coerceAtMost(3)).dp, top = 12.dp, bottom = 12.dp),
+            color = LocalContentColor.current.copy(alpha = .65f), style = MaterialTheme.typography.bodySmall)
+        return
+    }
     val level = row.depth.coerceAtMost(3)
     val line = LocalContentColor.current.copy(alpha = .1f)
     val secondary = LocalContentColor.current.copy(alpha = .65f)
@@ -105,12 +111,15 @@ internal fun CommentRow(
                 ?: stringResource(R.string.parent_missing)
             Text(label, Modifier.padding(top = 12.dp), color = secondary, style = MaterialTheme.typography.labelSmall)
         }
-        val open = stringResource(R.string.open_comment_author, item.author.name)
-        Row(Modifier.clickable(role = Role.Button) { onProfile(item.author) }
-            .heightIn(min = 44.dp).clearAndSetSemantics { contentDescription = open; stateDescription = reply },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Avatar(item.author, 24.dp)
-            Text(item.author.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+        if (item.author.deleted) Text(stringResource(R.string.deleted_author), style = MaterialTheme.typography.bodySmall)
+        else {
+            val open = stringResource(R.string.open_comment_author, item.author.name)
+            Row(Modifier.clickable(role = Role.Button) { onProfile(item.author) }
+                .heightIn(min = 44.dp).clearAndSetSemantics { contentDescription = open; stateDescription = reply },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Avatar(item.author, 24.dp)
+                Text(item.author.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            }
         }
         if (item.content.isNotBlank()) SelectionContainer { RichText(item.content, navigate, baseUri = item.uri) }
         if (item.edited) Text(stringResource(R.string.edited), style = MaterialTheme.typography.labelSmall, color = secondary)

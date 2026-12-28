@@ -248,6 +248,7 @@ class OpenBook(private val transport: Transport, private val now: () -> Long = S
         val matches = mutableSetOf<String>()
         for (index in 0 until profiles.length()) {
             val person = profiles.getJSONObject(index)
+            if (person.text("personStatus") == "deleted") continue
             if (mention.matches(person.required("personUsername"), person.required("personDomain"))) {
                 matches.add(person.id("personId"))
             }

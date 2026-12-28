@@ -28,3 +28,7 @@ Un 401 sulle letture richiede un nuovo accesso. Un errore `invalid_client` inval
 Le letture e i Mi piace richiedono JSON e accettano anche `application/problem+json`. In caso di errore HTTP nel dettaglio o nelle reazioni, il messaggio include il codice di risposta. Il 429 segnala troppe richieste e il 503 indica indisponibilità temporanea. La verifica del Mi piace esegue soltanto una lettura, anche dopo un errore temporaneo.
 
 La revisione OpenBook `13d74892` aggiunge `postGenerator` facoltativo a `NewPost` e `Post`. Come il client iOS di riferimento, Android lo omette in creazione e tollera la sua presenza nelle letture. Gli esempi di istanza, creazione, accettazione e stato della pubblicazione provengono da OpenAPI.
+
+## Compatibilità con il contratto di dicembre
+
+La baseline censisce 69 operazioni. L'inventario non implica che ogni operazione abbia una schermata. Nei riferimenti compatti `personStatus=deleted` rimuove identità e navigazione, mentre valori assenti, inattivi o nuovi restano distinti. `commentHidden` conserva la posizione e le risposte senza esporre l'autore o i media. `postCW` è sufficiente anche senza `postCWText`. `mediaUrl` può servire AVIF a piena risoluzione e il formato può differire dall'upload.

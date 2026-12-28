@@ -105,4 +105,6 @@
     <string name="follow_unknown">Modifica non confermata. Verifica lo stato prima di riprovare.</string>
     <string name="follow_unavailable">Questa istanza non consente di gestire il follow qui.</string>
     <string name="follow_refused">L’istanza non consente questa modifica.</string>
+    <string name="hidden_comment">Commento oscurato</string>
+    <string name="deleted_author">Account eliminato</string>
 </resources>
