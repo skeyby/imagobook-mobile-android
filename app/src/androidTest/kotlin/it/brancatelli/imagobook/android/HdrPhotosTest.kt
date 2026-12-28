@@ -41,6 +41,49 @@ class HdrPhotosTest {
     private val assets = InstrumentationRegistry.getInstrumentation().context.assets
     private fun bytes(file: String) = assets.open("hdr/$file").use { it.readBytes() }
 
+    @Test fun ambiguousTransformedAndTruncatedAvifUsePlatformDecoder() {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 34)
+        val data = bytes("identity.avif")
+        val offset = data.toString(Charsets.ISO_8859_1).indexOf("ispe")
+        assertTrue(offset > 0)
+        assertNotNull(IdentityAvif.identityColor(data))
+        for (type in listOf("irot", "imir", "clap")) {
+            val variant = data.clone()
+            type.toByteArray().copyInto(variant, offset)
+            assertNull(type, IdentityAvif.identityColor(variant))
+        }
+        // Replace the first properties with another valid colr and a padding box.
+        val second = data.toString(Charsets.ISO_8859_1).indexOf("colr") - 4
+        val first = offset - 4
+        val duplicate = data.clone()
+        data.copyInto(duplicate, first, second, second + 19)
+        java.nio.ByteBuffer.wrap(duplicate).putInt(first + 19, second - first - 19)
+        "free".toByteArray().copyInto(duplicate, first + 23)
+        assertNull(IdentityAvif.identityColor(duplicate))
+        assertNull(IdentityAvif.identityColor(data.copyOf(offset)))
+    }
+
+    @Test fun identityMatrixPreservesNeutralAndWarmChannels() = runBlocking {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 34)
+        val loader = SingletonImageLoader.get(app)
+        for ((name, width) in listOf("identity.avif" to 128, "identity.avif" to 64, "identity-hlg.avif" to 64)) {
+            val request = ImageRequest.Builder(app).data(bytes(name)).size(width, width).build()
+            val image = loader.execute(request).image as coil3.BitmapImage
+            assertTrue(image.isHdrPhoto())
+            val bitmap = image.bitmap
+            val transfer = if ("hlg" in name) android.graphics.ColorSpace.Named.BT2020_HLG
+                else android.graphics.ColorSpace.Named.BT2020_PQ
+            assertEquals(android.graphics.ColorSpace.get(transfer), bitmap.colorSpace)
+            assertEquals(width, bitmap.width)
+            val gray = bitmap.getColor(width / 4, width / 4)
+            val warm = bitmap.getColor(width * 3 / 4, width / 4)
+            for (channel in listOf(gray.red(), gray.green(), gray.blue())) assertEquals(512f / 1023, channel, .005f)
+            assertEquals(560f / 1023, warm.red(), .005f)
+            assertEquals(512f / 1023, warm.green(), .005f)
+            assertEquals(420f / 1023, warm.blue(), .005f)
+        }
+    }
+
     @After fun reset() = SingletonImageLoader.reset()
 
     @Test fun coilRecognizesGainMapsAndHdrTransferFunctionsAfterResizing() = runBlocking {

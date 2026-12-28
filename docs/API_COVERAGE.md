@@ -45,6 +45,7 @@ Il dettaglio legge `postPublishedAt`, `postAttributes.postLocation` e `postAttac
 
 ## Impostazioni e moderazione
 
+- La scheda Account in Impostazioni riusa `myPerson` di `GET /me` con nome, avatar e handle da `personUsername` e `personDomain`.
 - `GET /instance` aggiunge nome, descrizione, icona, contatti e link HTTPS a privacy e regole.
 - `GET /me/blocks` segue Link verificati con after uguale all'ultimo ID. Il primo 404, 405 o 501 disabilita i blocchi nella sessione. `GET/PUT/DELETE /persons/{personId}/block` richiede 200 e due booleani coerenti, senza corpo in scrittura.
 - `POST /posts/{postId}/reports` e `POST /posts/{postId}/comments/{commentId}/reports` inviano reason e dettagli facoltativi fino a 1000 caratteri. Solo 204 conferma. Esclusi contenuti propri, diretti e oscurati.

@@ -143,6 +143,7 @@ internal fun CommentRow(
 @Composable
 fun AttachmentLinks(items: List<Media>, modifier: Modifier = Modifier) {
     val color = LocalContentColor.current
+    val linkColor = MaterialTheme.colorScheme.primary
     items.forEach { media ->
         val label = media.alt ?: stringResource(R.string.open_attachment, media.mime)
         val url = mediaUrl(media.url)
@@ -150,7 +151,7 @@ fun AttachmentLinks(items: List<Media>, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(painterResource(R.drawable.paperclip), null, Modifier.size(16.dp))
             Text(buildAnnotatedString {
-                if (url != null) withLink(LinkAnnotation.Url(url, inlineLinkStyles(color))) { append(label) }
+                if (url != null) withLink(LinkAnnotation.Url(url, inlineLinkStyles(linkColor))) { append(label) }
                 else append(stringResource(R.string.attachment_unavailable))
             }, style = MaterialTheme.typography.bodySmall, color = color)
         }
@@ -180,10 +181,12 @@ fun ReactionFeedback(reaction: Reaction, verify: () -> Unit) {
 
 @Composable
 fun RichText(source: String, navigate: (SocialLink) -> Unit, modifier: Modifier = Modifier,
-             small: Boolean = false, preview: Boolean = false, baseUri: String? = null) {
-    val color = LocalContentColor.current
+             small: Boolean = false, preview: Boolean = false, baseUri: String? = null,
+             actionLabel: Boolean = false) {
+    val color = MaterialTheme.colorScheme.primary
     val currentNavigate by rememberUpdatedState(navigate)
     val text = remember(source, color, preview, baseUri) { markdown(source, color, preview, baseUri) { currentNavigate(it) } }
-    Text(text, modifier, style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+    Text(text, modifier, color = if (actionLabel) color else LocalContentColor.current,
+        style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
         maxLines = if (preview) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
 }

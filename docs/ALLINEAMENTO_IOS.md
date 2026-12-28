@@ -73,6 +73,14 @@ Verificati 50 test unitari, 17 test su emulatore, controllo REST, build e lint. 
 
 Verificati codice ASCII, scadenza, rotazione, stato incerto, annullamento della conferma e rimozione della sessione con trasporto simulato. Nessuna cancellazione reale.
 
+### Revisione visiva dopo le fasi 1–6
+
+- [x] Menu account con ingranaggio e separatore. Impostazioni a pagina intera con profilo, istanza, app e accesso. Disconnessione solo in Impostazioni.
+- [x] Paragrafi Markdown e link in evidenza. Azioni sulla foto in dettaglio, dati di provenienza allineati a destra e scheda EXIF conservata.
+- [x] AVIF HDR RGB a matrice identità con verifica dei colori e del ridimensionamento.
+- [x] Menu del profilo con condivisioni e blocco, link violetti e sfondo traslucido dell’autore adattato al tema.
+- [x] Icona di scatto più grande e pubblico del post nelle tre lingue, senza modifiche ai valori REST.
+
 ## 7. Pubblicazione dei post, rinviata
 
 Riferimenti iOS `60c6622`, `478d3f6`, `d3b45ac`, `5caaa49`, `5569d2f`.
@@ -87,10 +95,11 @@ Per ogni blocco aggiornare [architettura](ARCHITECTURE.md) e test pertinenti. Us
 
 I commit `b69dfed`, `71fc034`, `b27f749`, `ae285bb` e `7c6033e` riguardano build, privacy Apple e guide. Riprendere le spiegazioni su EXIF e posizione nella documentazione Android. Valutare screenshot e scheda Google Play in fase di distribuzione. Nessun porting di configurazioni Apple. Fuori dalla parità iOS attuale restano inbox, notifiche, ricerca generale, creazione di citazioni e risposte annidate in scrittura.
 
-### Esito della verifica conclusiva
+### Esito della verifica completa dopo la revisione
 
 - [x] Controllo OpenAPI, collegamenti relativi e spaziatura.
-- [x] 244 risorse testuali per lingua con parametri corrispondenti.
-- [x] Build debug, lint (0 errori, 10 avvisi) e 55 test unitari.
-- [x] 63 test strumentali su emulatore Android 17, inclusa CameraX con fotocamera sintetica, nessun test saltato. Le operazioni di rete sono simulate.
+- [x] 257 risorse testuali per lingua con parametri corrispondenti.
+- [x] Build debug, lint (0 errori, 10 avvisi) e 57 test unitari.
+- [x] 68 test strumentali su emulatore Android 17, inclusa CameraX con fotocamera sintetica, nessun test saltato. Le operazioni di rete sono simulate.
+- [x] Controllo visivo del nome dell’autore nei due temi e test dei colori AVIF PQ e HLG.
 - [ ] Collaudo su istanza di prova e dispositivo fisico. Nessuna operazione distruttiva su account reali fa parte dei test automatici.

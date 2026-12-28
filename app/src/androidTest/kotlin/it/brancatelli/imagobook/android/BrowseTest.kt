@@ -31,7 +31,7 @@ class BrowseTest {
     private val author = """{"personId":"$person","personUsername":"alex","personName":"Alex"}"""
     private val profile = """{"personId":"$person","personUsername":"alex","personDomain":"example.org",
         "personStatus":"active","personAttributes":{"personSuspended":false,"personFollowApproval":false},
-        "personProfile":{"personName":"Alex","personSummary":"Appunti di **viaggio**"}}"""
+        "personProfile":{"personName":"Alex","personSummary":"Appunti di **viaggio**\n\nVivo a #Helsinki."}}"""
     private val images = CopyOnWriteArrayList<String>()
     private val photos = """[
         {"mediaId":"$person","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/reply/a",
@@ -202,7 +202,7 @@ class BrowseTest {
         waitFor(hasText("Helsinki", substring = true))
         ui.onNodeWithText("50 mm · f/2.8 · 1/250 s · ISO 200").assertExists()
         waitFor(hasText("Che bella luce!"))
-        snapshot("exif")
+        snapshot("post-new")
         ui.onNodeWithContentDescription("Foto successiva").performClick()
         waitFor(hasContentDescription("Foto 2 di 2"))
         ui.onNodeWithText("Nikon Z 6").assertDoesNotExist()
@@ -211,11 +211,15 @@ class BrowseTest {
 
     private fun openDeletion() {
         ui.onNodeWithContentDescription("Account").performClick()
+        ui.onNodeWithText("Scollega istanza").assertDoesNotExist()
+        snapshot("menu-new")
         ui.onNodeWithText("Impostazioni").performClick()
         waitFor(hasText("Imago Social"))
         ui.waitForIdle()
-        snapshot("settings-account")
-        ui.onNodeWithText("Elimina account OpenBook").performScrollTo().performClick()
+        snapshot("settings-top")
+        ui.onNodeWithText("Elimina definitivamente il tuo account", substring = true).performScrollTo()
+        snapshot("settings-bottom")
+        ui.onNodeWithText("Elimina account").performClick()
         ui.onNodeWithText("Invia codice via email").performClick()
         waitFor(hasSetTextAction())
         ui.waitForIdle()
@@ -333,7 +337,7 @@ class BrowseTest {
         ui.onNodeWithContentDescription("Foto successiva").assertIsNotEnabled()
         ui.onNodeWithText("Alex").performClick()
         waitFor(hasText("@alex@example.org"))
-        ui.onNodeWithText("Appunti di viaggio").assertExists()
+        ui.onNodeWithText("Appunti di viaggio", substring = true).assertExists()
         ui.onNodeWithContentDescription("Mi piace").assertExists()
         ui.onNodeWithContentDescription("Indietro").performClick()
         ui.onNodeWithContentDescription("Foto 2 di 2").assertExists()
@@ -421,10 +425,37 @@ class BrowseTest {
         assertEquals(2, profilePages.get())
     }
 
+    @Test fun cancellingDisconnectKeepsAccountAndSettings() {
+        ui.onNodeWithContentDescription("Account").performClick()
+        ui.onNodeWithText("Impostazioni").performClick()
+        waitFor(hasText("Imago Social"))
+        ui.onNodeWithText("Scollega istanza").performScrollTo().performClick()
+        ui.onNodeWithText("Rimuovere la sessione", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Chiudi").performClick()
+        ui.onNodeWithText("Impostazioni").assertIsDisplayed()
+        assertNotNull(store.restore().first)
+    }
+
+    @Test fun settingsReturnsFromProfileAndBackToFeed() {
+        snapshot("home-new")
+        ui.onNodeWithContentDescription("Account").performClick()
+        ui.onNodeWithText("Impostazioni").performClick()
+        waitFor(hasText("Imago Social"))
+        ui.onNodeWithText("@alex@example.org").performClick()
+        waitFor(hasText("Appunti di viaggio", substring = true))
+        snapshot("bio-new")
+        ui.onNodeWithContentDescription("Indietro").performClick()
+        waitFor(hasText("Imago Social"))
+        ui.onNodeWithContentDescription("Indietro").performClick()
+        ui.onNodeWithText("Un viaggio").assertExists()
+    }
+
     @Test fun accountMenuOpensOwnProfile() {
         ui.onNodeWithContentDescription("Account").performClick()
         ui.onNode(hasText("Alex") and hasAnyAncestor(isPopup())).performClick()
         waitFor(hasText("@alex@example.org"))
+        ui.onNodeWithContentDescription("Condividi profilo").assertHasClickAction()
+        ui.onNodeWithContentDescription("Azioni account").assertDoesNotExist()
         ui.onNodeWithContentDescription("Segui").assertDoesNotExist()
         ui.onNodeWithContentDescription("Verifica stato").assertDoesNotExist()
         ui.onNodeWithContentDescription("Indietro").performClick()

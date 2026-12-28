@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -41,12 +42,15 @@ class FullscreenTest {
 
     @After fun cleanup() { file.delete() }
 
+    private val feed = mutableStateOf<List<Post>>(emptyList())
+
     private fun openFeed(posts: List<Post>, detail: Detail? = null) {
+        feed.value = posts
         InstrumentationRegistry.getInstrumentation().context.assets.open("tone.mp4").use { input ->
             file.outputStream().use { input.copyTo(it) }
         }
         val model = ImagoModel(app, SessionStore(app, "video-test"), OpenBook(Transport { error("Unexpected API") }))
-        val screen = Screen(starting = false, connected = true, posts = posts, detail = detail, key = if (detail == null) 0 else 1)
+        val screen = Screen(starting = false, connected = true, detail = detail, key = if (detail == null) 0 else 1)
         ui.runOnUiThread {
             ui.activity.setContent {
                 CompositionLocalProvider(LocalFeedPlayer provides { context, url ->
@@ -58,7 +62,7 @@ class FullscreenTest {
                         })
                         setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
                     }
-                }) { MaterialTheme { Browse(screen, model) } }
+                }) { MaterialTheme { Browse(screen.copy(posts = feed.value), model) } }
             }
         }
     }
@@ -93,11 +97,14 @@ class FullscreenTest {
     }
 
     @Test fun scrollingKeepsThePlayingVideoUntilAnotherIsTapped() {
-        openFeed((0..4).map {
+        val posts = (0..4).map {
             post.copy(id = "post-$it", gated = false, warning = null,
                 attachments = listOf(clip.copy(alt = "Video $it")))
-        })
+        }
+        // Establish the initial owner before another clip can also qualify for autoplay.
+        openFeed(posts.take(1))
         ui.waitUntil(10000) { frames.get() > 0 }
+        ui.runOnIdle { feed.value = posts }
         val first = ui.onNodeWithContentDescription("Video 0")
         val second = ui.onNodeWithContentDescription("Video 1")
         val bounds = first.fetchSemanticsNode().boundsInRoot

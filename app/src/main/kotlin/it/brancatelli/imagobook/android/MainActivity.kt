@@ -51,7 +51,10 @@ class ImagoApplication : android.app.Application(), SingletonImageLoader.Factory
     }
 
     override fun newImageLoader(context: android.content.Context) = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { photoClient() })) }
+        .components {
+            add(IdentityAvif)
+            add(OkHttpNetworkFetcherFactory(callFactory = { photoClient() }))
+        }
         .decoderCoroutineContext(Dispatchers.IO.limitedParallelism(2))
         .maxBitmapSize(Size(4096, 4096))
         .diskCachePolicy(CachePolicy.DISABLED)

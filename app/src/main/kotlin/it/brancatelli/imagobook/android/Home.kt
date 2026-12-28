@@ -59,7 +59,8 @@ fun Browse(state: Screen, model: ImagoModel) {
         val compose = model.composer.state
         if (compose != null) ComposePost(compose, model.composer)
         else holder.SaveableStateProvider(state.key) {
-            ZoomHost { Home(state, model, ::back) }
+            if (state.settings) SettingsPage(state, model, ::back)
+            else ZoomHost { Home(state, model, ::back) }
             model.panel?.let { panel -> key(panel) { ActionDialog(panel, model) } }
         }
     }
@@ -211,7 +212,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
             if (home) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { accountMenu() }
             if (home) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)) {
                 CircleFrame(88.dp, Modifier.clickable(role = Role.Button, onClick = model.composer::open)) {
-                    Icon(painterResource(R.drawable.camera), stringResource(R.string.create_post))
+                    Icon(painterResource(R.drawable.camera), stringResource(R.string.create_post), Modifier.size(50.dp))
                 }
             }
         }
@@ -279,14 +280,17 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
             open = if (inDetail) null else { id -> model.detail(post, id) }, firstAspect = firstAspect, like = MediaLike(reaction) { model.react(post) },
             cover = if (post.gated) ({ reveal(false) }) else null
         ) {
+            if (inDetail) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { PostActions(post, model) }
             val multiple = post.visuals.size > 1
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    Row(Modifier.clip(CircleShape).background(shade).clickable(enabled = !post.author.deleted) { model.profile(post.author) }
+                    val dark = isSystemInDarkTheme()
+                    val badge = if (dark) Color(0xcc29292c) else Color(0xddeeeff1)
+                    Row(Modifier.clip(CircleShape).background(badge).clickable(enabled = !post.author.deleted) { model.profile(post.author) }
                         .padding(start = 5.dp, end = 9.dp, top = 5.dp, bottom = 5.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CompositionLocalProvider(LocalContentColor provides Color.White) {
+                        CompositionLocalProvider(LocalContentColor provides if (dark) Color.White else Color(0xff171717)) {
                             if (!post.author.deleted) Avatar(post.author, 24.dp)
                             Text(if (post.author.deleted) stringResource(R.string.deleted_author) else post.author.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall)
@@ -327,7 +331,8 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
             } else {
                 RichText(text, model::navigate, appendix.clickable(onClickLabel = stringResource(R.string.open_post)) {
                     model.detail(post, post.visuals.getOrNull(pager.currentPage)?.id.orEmpty())
-                }.padding(horizontal = 12.dp, vertical = 8.dp), small = true, preview = true, baseUri = post.uri)
+                }.padding(horizontal = 12.dp, vertical = 8.dp), small = true, preview = true, baseUri = post.uri,
+                    actionLabel = post.content.isBlank())
             }
         }
         if (inDetail) {

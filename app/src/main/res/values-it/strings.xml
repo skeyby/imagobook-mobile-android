@@ -140,10 +140,10 @@
     <string name="verify_address">Verifica prima il tuo indirizzo email.</string>
     <string name="change">Cambia</string>
     <string name="settings">Impostazioni</string>
-    <string name="rules">Regole dell’istanza</string>
+    <string name="rules">Regolamento</string>
     <string name="privacy_instance">Privacy dell’istanza</string>
-    <string name="support">Assistenza ImagoBook</string>
-    <string name="app_privacy">Privacy di ImagoBook</string>
+    <string name="support">Assistenza</string>
+    <string name="app_privacy">Informativa sulla privacy</string>
     <string name="blocked">Account bloccati</string>
     <string name="blocked_empty">Nessun account bloccato</string>
     <string name="restricted_profile">I post di questo profilo non sono disponibili.</string>
@@ -182,4 +182,17 @@
     <string name="last_admin">Per eliminare questo account serve un altro amministratore attivo.</string>
     <string name="delete_uncertain">Eliminazione non confermata. Verifica l’account sul sito dell’istanza prima di procedere.</string>
     <string name="delete_done">Account OpenBook eliminato.</string>
+    <string name="settings_about">Informazioni sull’app</string>
+    <string name="settings_access">Account e accesso</string>
+    <string name="settings_admin">Amministratore</string>
+    <string name="settings_mail">Contatta amministratore</string>
+    <string name="settings_instance">Istanza</string>
+    <string name="settings_description">ImagoBook è un’app nativa per Android. La tua istanza OpenBook gestisce il tuo account e stabilisce le proprie regole e la propria informativa sulla privacy.</string>
+    <string name="settings_retry">Ricarica informazioni istanza</string>
+    <string name="post_via">via %1$s</string>
+    <string name="settings_removal">Elimina definitivamente il tuo account OpenBook e i suoi contenuti.</string>
+    <string name="settings_delete">Elimina account</string>
+    <string name="profile_actions">Azioni account</string>
+    <string name="block_named">Blocca %1$s</string>
+    <string name="unblock_named">Sblocca %1$s</string>
 </resources>

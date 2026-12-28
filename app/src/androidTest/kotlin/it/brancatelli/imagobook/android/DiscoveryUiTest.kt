@@ -39,14 +39,17 @@ class DiscoveryUiTest {
             if (request.method == "GET") reads.add(request.url.encodedPath)
             when (val path = request.url.encodedPath) {
                 "/rest/v1/me/blocks" -> Reply(200, "[]")
-                "/rest/v1/persons/$person/block" -> Reply(200, """{"blocking":false,"blockedBy":false}""")
+                "/rest/v1/persons/$person/block" -> {
+                    if (request.method != "GET") writes.add(request.method)
+                    Reply(200, """{"blocking":${request.method == "PUT"},"blockedBy":false}""")
+                }
                 "/rest/v1/me" -> Reply(200, """{"myPerson":{"personId":"$post","personUsername":"me","personProfile":{}}}""")
                 POSTS -> Reply(200, "[$entry]")
                 "$POSTS/$post" -> Reply(200, entry)
                 "$POSTS/$post/comments" -> Reply(200, "[]")
                 "/rest/v1/search" -> Reply(200, """{"profiles":[$author]}""")
                 "/rest/v1/persons/$person" -> Reply(200, """{"personId":"$person","personUsername":"bea",
-                    "personStatus":"${if (inactive) "inactive" else "active"}",
+                    "personType":"person","personStatus":"${if (inactive) "inactive" else "active"}",
                     "personAttributes":{"personSuspended":false,"personFollowApproval":$approval},
                     "personDomain":"example.org","personProfile":{"personName":"Bea","personSummary":"#Lago"}}""")
                 "/rest/v1/persons/$person/posts", "/rest/v1/hashtags/lago/posts" -> Reply(200, "[]")
@@ -115,10 +118,34 @@ class DiscoveryUiTest {
         waitFor("Nessun commento disponibile.")
     }
 
+    @Test fun profileActionsGroupSharingAndConfirmedBlock() {
+        tap("@bea")
+        waitForAction("Azioni account")
+        ui.onNodeWithText("Blocca account").assertDoesNotExist()
+        ui.waitForIdle()
+        snapshot("bea-profile")
+        ui.onNodeWithContentDescription("Azioni account").performClick()
+        ui.onNodeWithText("Condividi su OpenBook").assertHasClickAction()
+        ui.onNodeWithText("Condividi all’esterno").assertHasClickAction()
+        ui.waitForIdle()
+        snapshot("bea-actions")
+        ui.onNodeWithText("Blocca Bea").performClick()
+        assertTrue(writes.isEmpty())
+        ui.onNode(hasText("Blocca account") and hasClickAction()).performClick()
+        waitFor("Account bloccato")
+        ui.onNodeWithText("Chiudi").performClick()
+        ui.onNodeWithContentDescription("Azioni account").performClick()
+        ui.onNodeWithText("Condividi su OpenBook").assertDoesNotExist()
+        ui.onNodeWithText("Condividi all’esterno").assertDoesNotExist()
+        ui.onNodeWithText("Sblocca Bea").assertHasClickAction()
+        assertEquals(listOf("PUT"), writes.toList())
+    }
+
     @Test fun inactivePersonCanOnlyRefreshStatusOrRemoveExistingFollow() {
         inactive = true
         tap("@bea")
         waitForAction("Follow non disponibile")
+        ui.onNodeWithContentDescription("Condividi profilo").assertHasClickAction()
         ui.onNodeWithContentDescription("Follow non disponibile").performClick()
         ui.onNodeWithText("Segui").assertDoesNotExist()
         val before = reads.size
@@ -137,7 +164,7 @@ class DiscoveryUiTest {
         tap("@bea")
         waitFor("@bea@example.org")
         waitForAction("Richiedi di seguire")
-        ui.onNodeWithContentDescription("Condividi profilo").assertHasClickAction()
+        ui.onNodeWithContentDescription("Azioni account").assertHasClickAction()
         uncertain = true
         ui.onNodeWithContentDescription("Richiedi di seguire").performClick()
         waitForAction("Verifica stato")

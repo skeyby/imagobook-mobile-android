@@ -10,6 +10,19 @@ class ModerationTest {
     private val id = "01900000-0000-7000-8000-000000000001"
     private val other = "01900000-0000-7000-8000-000000000002"
 
+    @Test fun profileActionsRequireAnEligibleTargetButAlwaysAllowRemovingAnExistingBlock() {
+        val viewer = Author(id, "Me", null, "person", "active", "@me@example.org")
+        val person = viewer.copy(id = other)
+        val bot = person.copy(type = "application", handle = "@bot@EXAMPLE.org")
+        assertFalse(person.canManageBlock(null, false))
+        assertFalse(viewer.canManageBlock(viewer, false))
+        assertTrue(person.canManageBlock(viewer, false))
+        assertFalse(bot.canManageBlock(viewer, false))
+        assertTrue(bot.copy(handle = "@bot@remote.example").canManageBlock(viewer, false))
+        assertFalse(person.copy(status = "inactive").canManageBlock(viewer, false))
+        assertTrue(person.copy(status = "inactive").canManageBlock(viewer, true))
+    }
+
     @Test fun verifyBothDirectionsAndRejectContradictoryOrMissingState() {
         val api = OpenBook(Transport {
             assertEquals("/rest/v1/persons/$id/block", it.url.encodedPath)

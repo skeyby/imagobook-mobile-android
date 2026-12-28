@@ -8,6 +8,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DiscoveryTest {
+    @Test fun paragraphGapsAreDistinctFromLineBreaks() {
+        val source = "Prima\nseconda  \nterza\n\n#Helsinki"
+        val rendered = markdown(source, Color.Blue, false) {}
+        assertEquals("Prima\nseconda\nterza\n\n#Helsinki", rendered.text)
+        assertEquals(1, rendered.getLinkAnnotations(0, rendered.length).size)
+    }
+
     private val base = origin("example.org")
     private val session = Session(base, "public", "token", null, Long.MAX_VALUE)
     private val id = "01900000-0000-7000-8000-000000000001"

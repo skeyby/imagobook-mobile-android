@@ -4,7 +4,7 @@ import okhttp3.HttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class InstanceInfo(val name: String?, val description: String?, val icon: String?,
+data class InstanceInfo(val name: String?, val description: String?, val icon: String?,
     val rules: String?, val privacy: String?, val email: String?, val contact: Author?)
 
 internal fun OpenBook.info(auth: Session): InstanceInfo {
@@ -75,4 +75,14 @@ internal fun Screen.withRestrictions(ids: Set<String>): Screen {
     val updated = if (filtered !== item && item.gated) detail.copy(post = filtered, revealed = false, discussion = Discussion())
         else detail.copy(post = filtered, discussion = clean)
     return copy(posts = feed, detail = updated, more = more && updated.readable)
+}
+
+internal fun Author.canManageBlock(viewer: Author?, blocking: Boolean): Boolean {
+    if (viewer == null || viewer.id.equals(id, ignoreCase = true)) return false
+    if (blocking) return true
+    if (status != "active") return false
+    if (type == "person") return true
+    val domain = handle?.substringAfterLast('@') ?: return false
+    val local = viewer.handle?.substringAfterLast('@') ?: return false
+    return type == "application" && !domain.equals(local, ignoreCase = true)
 }

@@ -11,8 +11,8 @@
     <string name="alt_hint">Describe the content for people who can’t see it</string>
     <string name="alt_limit">Alt text exceeds 1,000 characters.</string>
     <string name="audience">Visibility</string>
-    <string name="audience_public">Public</string>
-    <string name="audience_unlisted">Unlisted</string>
+    <string name="audience_public">Everyone</string>
+    <string name="audience_unlisted">Everyone (outside World)</string>
     <string name="audience_followers">Followers only</string>
     <string name="include_city">Current location</string>
     <string name="city_note">The original file may contain the capture location even when this option is off.</string>

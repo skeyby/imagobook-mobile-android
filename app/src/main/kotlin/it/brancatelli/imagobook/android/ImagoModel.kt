@@ -56,6 +56,8 @@ data class Screen(
     val detail: Detail? = null,
     val reader: Timeline = Timeline(),
     val deleted: Boolean = false,
+    val settings: Boolean = false,
+    val instanceInfo: InstanceInfo? = null,
     val retryReset: Boolean = false
 ) {
     fun followTarget(account: Author?): FollowTarget? = when {
@@ -477,6 +479,10 @@ class ImagoModel(
         val current = state.value
         if (!current.connected || current.loading || (!reset && !current.more)) return
         if (!reset && !retry && current.error != null) return
+        if (current.settings) {
+            runWork { current.copy(instanceInfo = api.info(credentials()), more = false, error = null) }
+            return
+        }
         if (current.detail != null) {
             if (panel != null) return
             loadDiscussion(current, current.detail, reset)
@@ -565,6 +571,8 @@ class ImagoModel(
         load(false)
     }
 
+    fun settings() = open(Screen(settings = true))
+
     fun profile(author: Author) {
         if (!author.deleted && state.value.profile?.author?.id != author.id) open(Screen(personId = author.id))
     }
@@ -582,6 +590,7 @@ class ImagoModel(
         if (history.isEmpty()) return
         task?.cancel()
         state.value = history.removeLast()
+        if (state.value.settings) load(false)
     }
 
     private fun loadDiscussion(current: Screen, detail: Detail, reset: Boolean) {

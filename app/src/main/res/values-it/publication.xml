@@ -11,8 +11,8 @@
     <string name="alt_hint">Descrivi il contenuto per chi non può vederlo</string>
     <string name="alt_limit">Il testo alternativo supera i 1000 caratteri.</string>
     <string name="audience">Visibilità</string>
-    <string name="audience_public">Pubblico</string>
-    <string name="audience_unlisted">Non in elenco</string>
+    <string name="audience_public">Tutti</string>
+    <string name="audience_unlisted">Tutti (fuori da Mondo)</string>
     <string name="audience_followers">Solo follower</string>
     <string name="include_city">Posizione attuale</string>
     <string name="city_note">Il file originale può contenere la posizione dello scatto anche se disattivi questa opzione.</string>

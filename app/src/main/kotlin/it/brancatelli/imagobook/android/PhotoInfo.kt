@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
@@ -39,7 +42,8 @@ data class PostInfo(val published: String?, val generator: String?, val place: S
 
 internal fun JSONObject.postInfo(): PostInfo {
     val generator = optJSONObject("postGenerator")?.run {
-        text("name")?.let { listOfNotNull(it, text("platform")).joinToString(" · ") }
+        val name = text("name") ?: return@run null
+        text("platform")?.let { "$name ($it)" } ?: name
     }
     val place = optJSONObject("postAttributes")?.optJSONObject("postLocation")?.run {
         listOfNotNull(text("locationName"), text("locationRegion"), text("locationCountryName")
@@ -56,13 +60,15 @@ internal fun PostInformation(post: Post, selected: Media?, model: ImagoModel) {
             .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)) }.getOrNull()
     }
     val exif = selected?.takeUnless { it.video }?.exif
-    val caption = listOfNotNull(date, post.info?.generator, post.info?.place).joinToString(" · ")
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(caption, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = .7f))
-            PostActions(post, model)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (post.visuals.isEmpty()) PostActions(post, model)
+        post.info?.generator?.let {
+            Text(stringResource(R.string.post_via, it), style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.End, color = LocalContentColor.current.copy(alpha = .7f))
         }
+        date?.let { MetadataLine(it, R.drawable.metadata_clock) }
+        post.info?.place?.let { MetadataLine(it, R.drawable.post_pin) }
         if (exif != null) {
             val flash = exif.flash?.let {
                 val bits = it.toUIntOrNull()
@@ -100,5 +106,14 @@ internal fun PostInformation(post: Post, selected: Media?, model: ImagoModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MetadataLine(value: String, icon: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(value, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.End)
+        Icon(painterResource(icon), null, Modifier.size(15.dp))
     }
 }

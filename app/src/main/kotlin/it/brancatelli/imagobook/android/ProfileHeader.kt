@@ -46,7 +46,12 @@ fun NavigationBar(state: Screen, back: () -> Unit, account: @Composable () -> Un
             contentAlignment = Alignment.Center) {
             CircleFrame(44.dp) { Icon(painterResource(R.drawable.chevron_back), stringResource(R.string.back)) }
         }
-        Text(tag?.title ?: state.profile?.author?.name ?: stringResource(if (state.detail != null) R.string.detail else R.string.profile),
+        val title = when {
+            state.settings -> stringResource(R.string.settings)
+            state.detail != null -> stringResource(R.string.detail)
+            else -> tag?.title ?: state.profile?.author?.name ?: stringResource(R.string.profile)
+        }
+        Text(title,
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
             textAlign = TextAlign.Center, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -101,17 +106,12 @@ fun AccountMenu(state: Screen, model: ImagoModel, expanded: Boolean, show: (Bool
                 show(false)
                 model.refreshHome()
             }
+            HorizontalDivider(Modifier.padding(horizontal = 10.dp))
             AccountRow(stringResource(R.string.settings), icon = {
-                Icon(painterResource(R.drawable.post_info), null)
+                Icon(painterResource(R.drawable.gear), null)
             }) {
                 show(false)
-                model.showPanel(SettingsPanel(host))
-            }
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.error) {
-                AccountRow(stringResource(R.string.logout), icon = { Icon(painterResource(R.drawable.logout), null) }) {
-                    show(false)
-                    model.showPanel(DisconnectPanel())
-                }
+                model.settings()
             }
         }
     }
@@ -147,10 +147,8 @@ fun ProfileHeader(profile: Profile?, tag: SocialLink.Tag?, target: FollowTarget?
             }
             val item = if (tag != null) SharedItem("hashtag", tag.name, title, title)
                 else SharedItem("person", checkNotNull(profile).author.id, title, title)
-            ShareMenu(item, model, if (tag == null) R.string.share_profile else R.string.share_tag)
-        }
-        if (profile != null && model.account.person?.let { it.id != profile.author.id } == true && !model.blocksUnavailable) {
-            BlockButton(model, profile.author)
+            ShareMenu(item, model, if (tag == null) R.string.share_profile else R.string.share_tag,
+                person = profile?.author)
         }
         follow?.issue?.let {
             val reason = when (it) {

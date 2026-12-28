@@ -37,6 +37,7 @@ dependencies {
     implementation("androidx.camera:camera-video:$cameraX")
     implementation("androidx.media3:media3-exoplayer:1.11.2")
     implementation("androidx.media3:media3-ui:1.11.2")
+    implementation("org.aomedia.avif.android:avif:1.3.0.841110fd")
     implementation("org.commonmark:commonmark:0.24.0")
     implementation("com.squareup.okhttp3:okhttp:5.3.2")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")

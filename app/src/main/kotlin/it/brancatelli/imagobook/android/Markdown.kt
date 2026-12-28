@@ -11,6 +11,7 @@ import java.net.URISyntaxException
 import java.util.BitSet
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.commonmark.node.*
+import org.commonmark.node.Paragraph
 import org.commonmark.parser.Parser
 
 private val parser = Parser.builder().build()
@@ -81,7 +82,10 @@ fun markdown(source: String, color: Color, preview: Boolean, baseUri: String? = 
                 excluded.set(before, length)
             if (!linked && destination != null) authored[before until length] = destination
         }
-        if (node is Block && node.next != null && length > 0 && node !is FencedCodeBlock && node !is IndentedCodeBlock) append('\n')
+        if (node is Block && node.next != null && length > 0 && node !is FencedCodeBlock && node !is IndentedCodeBlock) {
+            append('\n')
+            if (node is Paragraph && node.parent is Document && node.next is Paragraph) append('\n')
+        }
     }
     render(parser.parse(source), 0, false)
     val plain = toAnnotatedString().text

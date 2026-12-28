@@ -152,17 +152,29 @@ internal fun PostActions(post: Post, model: ImagoModel) {
 }
 
 @Composable
-internal fun ShareMenu(item: SharedItem, model: ImagoModel, label: Int, post: Post? = null) {
+internal fun ShareMenu(item: SharedItem, model: ImagoModel, label: Int, post: Post? = null,
+                       person: Author? = null) {
     val context = LocalContext.current
     val self = model.account.person?.id
     val loading = model.screen.collectAsState().value.loading
-    var menu by remember(item, loading) { mutableStateOf(false) }
+    val relation = person?.let { model.relation(it.id) }
+    val blocking = relation?.blocking == true
+    val canShare = relation?.restricted != true
+    val canBlock = person != null && !model.blocksUnavailable && person.canManageBlock(model.account.person, blocking)
+    var menu by remember(item, loading, canBlock, canShare) { mutableStateOf(false) }
+    if (!canShare && !canBlock) {
+        Spacer(Modifier.size(52.dp))
+        return
+    }
     Box {
         if (post == null) CircleFrame(52.dp, Modifier.clickable(role = Role.Button) { menu = true }) {
-            Icon(painterResource(R.drawable.share), stringResource(label))
+            if (canBlock) Icon(painterResource(R.drawable.more_actions), stringResource(R.string.profile_actions))
+            else Icon(painterResource(R.drawable.share), stringResource(label))
         } else IconButton(enabled = !loading, onClick = { menu = true }) {
             val description = stringResource(label)
-            Text("•••", Modifier.semantics { contentDescription = description })
+            CircleFrame(44.dp) {
+                Icon(painterResource(R.drawable.more_actions), description)
+            }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (post != null && post.directBoost != null &&
@@ -174,16 +186,34 @@ internal fun ShareMenu(item: SharedItem, model: ImagoModel, label: Int, post: Po
                     Text(stringResource(if (post.directBoost) R.string.undo_boost else R.string.boost))
                 }, enabled = !model.reaction(post).busy, onClick = { menu = false; model.showPanel(BoostPanel(post)) })
             }
-            DropdownMenuItem(text = { Text(stringResource(R.string.share_private)) }, enabled = self != null,
+            if (canShare) DropdownMenuItem(text = { Text(stringResource(R.string.share_private)) },
+                leadingIcon = { MenuIcon(R.drawable.settings_mail) }, enabled = self != null,
                 onClick = { menu = false; model.showPanel(SharePanel(item, checkNotNull(self))) })
             if (post != null) ModerationItems(model, post, null) { menu = false }
-            item.external?.let { text ->
-                DropdownMenuItem(text = { Text(stringResource(R.string.share_out)) }, onClick = {
-                    menu = false
-                    val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                    context.startActivity(Intent.createChooser(intent, null))
-                })
+            if (canShare) item.external?.let { text ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.share_out)) },
+                    leadingIcon = { MenuIcon(R.drawable.share) }, onClick = {
+                        menu = false
+                        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                        context.startActivity(Intent.createChooser(intent, null))
+                    })
+            }
+            if (canBlock && person != null) {
+                if (canShare) HorizontalDivider()
+                DropdownMenuItem(text = {
+                    val action = if (blocking) R.string.unblock_named else R.string.block_named
+                    Text(stringResource(action, person.name), color = MaterialTheme.colorScheme.error)
+                }, leadingIcon = { MenuIcon(if (blocking) R.drawable.follow_person else R.drawable.block_account) },
+                    onClick = {
+                        menu = false
+                        model.showPanel(BlockPanel(person, !blocking))
+                    })
             }
         }
     }
+}
+
+@Composable
+private fun MenuIcon(icon: Int) {
+    Icon(painterResource(icon), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
 }

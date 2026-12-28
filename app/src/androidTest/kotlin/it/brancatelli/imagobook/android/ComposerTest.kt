@@ -116,7 +116,9 @@ class ComposerTest {
         start(false) { throw IOException() }
         val file = model.state!!.draft!!.media.file
         ui.onNodeWithContentDescription("Didascalia").performTextInput("Prova")
-        ui.onNodeWithText("Pubblico").performScrollTo().performClick()
+        ui.onNodeWithText("Tutti").performScrollTo().performClick()
+        ui.onNodeWithText("Tutti (fuori da Mondo)").assertIsDisplayed()
+        snapshot("audience")
         ui.onNodeWithText("Solo follower").performClick()
         ui.onNodeWithContentDescription("Pubblica").performClick()
         ui.waitUntil(5000) { model.state?.result == Publication.Uncertain }

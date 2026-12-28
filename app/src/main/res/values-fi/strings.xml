@@ -140,10 +140,10 @@
     <string name="verify_address">Vahvista ensin sähköpostiosoitteesi.</string>
     <string name="change">Vaihda</string>
     <string name="settings">Asetukset</string>
-    <string name="rules">Palvelimen säännöt</string>
-    <string name="privacy_instance">Palvelimen tietosuoja</string>
-    <string name="support">ImagoBookin tuki</string>
-    <string name="app_privacy">ImagoBookin tietosuoja</string>
+    <string name="rules">Säännöt</string>
+    <string name="privacy_instance">Palvelimen tietosuojaseloste</string>
+    <string name="support">Tuki</string>
+    <string name="app_privacy">Tietosuojaseloste</string>
     <string name="blocked">Estetyt tilit</string>
     <string name="blocked_empty">Ei estettyjä tilejä</string>
     <string name="restricted_profile">Profiilin julkaisut eivät ole saatavilla.</string>
@@ -182,4 +182,17 @@
     <string name="last_admin">Tilin poistaminen edellyttää toista aktiivista ylläpitäjää.</string>
     <string name="delete_uncertain">Poistoa ei vahvistettu. Tarkista tilisi palvelimen verkkosivustolla ennen muita toimia.</string>
     <string name="delete_done">OpenBook-tili poistettu.</string>
+    <string name="settings_about">Tietoja sovelluksesta</string>
+    <string name="settings_access">Tili ja kirjautuminen</string>
+    <string name="settings_admin">Ylläpitäjä</string>
+    <string name="settings_mail">Ota yhteyttä ylläpitäjään</string>
+    <string name="settings_instance">Palvelin</string>
+    <string name="settings_description">ImagoBook on Androidille tehty sovellus. OpenBook-palvelimesi ylläpito hallinnoi tiliäsi ja määrittää palvelimen säännöt ja tietosuojakäytännön.</string>
+    <string name="settings_retry">Lataa palvelimen tiedot uudelleen</string>
+    <string name="post_via">%1$s kautta</string>
+    <string name="settings_removal">Poista OpenBook-tilisi ja sen sisältö pysyvästi.</string>
+    <string name="settings_delete">Poista tili</string>
+    <string name="profile_actions">Tilin toiminnot</string>
+    <string name="block_named">Estä %1$s</string>
+    <string name="unblock_named">Poista käyttäjän %1$s esto</string>
 </resources>

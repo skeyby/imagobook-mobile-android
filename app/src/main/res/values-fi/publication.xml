@@ -11,8 +11,8 @@
     <string name="alt_hint">Kuvaile sisältöä niille, jotka eivät näe sitä</string>
     <string name="alt_limit">Vaihtoehtoinen teksti ylittää 1 000 merkin rajan.</string>
     <string name="audience">Näkyvyys</string>
-    <string name="audience_public">Julkinen</string>
-    <string name="audience_unlisted">Listaamaton</string>
+    <string name="audience_public">Kaikille</string>
+    <string name="audience_unlisted">Kaikille (ei Maailma-syötteessä)</string>
     <string name="audience_followers">Vain seuraajille</string>
     <string name="include_city">Nykyinen sijainti</string>
     <string name="city_note">Alkuperäinen tiedosto voi sisältää kuvauspaikan, vaikka tämä asetus olisi pois käytöstä.</string>
