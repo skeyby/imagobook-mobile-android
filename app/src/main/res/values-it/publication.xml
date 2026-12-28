@@ -15,7 +15,6 @@
     <string name="audience_unlisted">Tutti (fuori da Mondo)</string>
     <string name="audience_followers">Solo follower</string>
     <string name="include_city">Posizione attuale</string>
-    <string name="city_note">Il file originale può contenere la posizione dello scatto anche se disattivi questa opzione.</string>
     <string name="city_enabled">Alla pubblicazione, l’istanza riceverà le coordinate approssimative per cercare la città più vicina.</string>
     <string name="publish">Pubblica</string>
     <string name="preparing">Preparazione in corso…</string>
@@ -32,7 +31,6 @@
     <string name="no_monitor">L’istanza ha accettato il video senza fornire una ricevuta verificabile. Controlla il profilo più tardi.</string>
     <string name="uncertain">Pubblicazione non confermata</string>
     <string name="duplicate_note">Il post potrebbe essere già stato ricevuto. Controlla il profilo prima di inviarlo di nuovo per evitare un duplicato.</string>
-    <string name="allow_retry">Torna alla bozza</string>
     <string name="check_publication">Verifica pubblicazione</string>
     <string name="close_post">Chiudi</string>
     <string name="error_import">Impossibile preparare il file. Scegli un’altra foto o un altro video.</string>
@@ -49,4 +47,19 @@
     <string name="error_rejected">L’istanza ha rifiutato il post. Controlla il contenuto e il formato del file.</string>
     <string name="error_monitor">Impossibile verificare la pubblicazione. Riprova o controlla il profilo più tardi.</string>
     <string name="error_processing">Elaborazione del video non riuscita. Il post non è stato pubblicato.</string>
+    <string name="composer_add">Aggiungi foto o video</string>
+    <string name="composer_earlier">Sposta a sinistra</string>
+    <string name="composer_later">Sposta a destra</string>
+    <string name="composer_manage">Organizza allegati</string>
+    <string name="composer_remove">Rimuovi</string>
+    <string name="composer_remove_prompt">Rimuovere questo allegato dal post?</string>
+    <string name="composer_stop">Interrompi invio</string>
+    <string name="composer_stop_prompt">Interrompere l’invio del post?</string>
+    <string name="composer_waiting">In attesa di conferma…</string>
+    <string name="warning_reason">Motivo (facoltativo)</string>
+    <string name="warning_explanation">Chi legge può scegliere se mostrare il post e gli allegati.</string>
+    <string name="warning_too_long">Usa al massimo 255 caratteri.</string>
+    <string name="review_retry">Valuta un nuovo invio</string>
+    <string name="allow_retry">Abilita un nuovo invio</string>
+    <string name="possible_duplicate">Possibile duplicato</string>
 </resources>

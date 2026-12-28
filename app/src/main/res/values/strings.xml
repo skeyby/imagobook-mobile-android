@@ -195,4 +195,7 @@
     <string name="profile_actions">Account actions</string>
     <string name="block_named">Block %1$s</string>
     <string name="unblock_named">Unblock %1$s</string>
+    <string name="attachments_full">The instance attachment limit has been reached.</string>
+    <string name="bad_alt_position">Check alt text for attachment %1$d</string>
+    <string name="upload_percent">Sending %1$d%%</string>
 </resources>

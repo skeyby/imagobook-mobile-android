@@ -46,7 +46,7 @@ class PublicationTest {
                 Reply(201, fixture("post-created"))
             }
         })
-        val draft = draft().copy(caption = "  ", alt = "Una foto", audience = Audience.FOLLOWERS)
+        val draft = draft().describe("Una foto").copy(caption = "  ", audience = Audience.FOLLOWERS)
         assertEquals(Publication.Published, api.submit(session, draft) {})
         val local = draft.copy(location = Coordinates(60.2, 24.9)).multipart(limits())
         val json = JSONObject(Buffer().also { local.part(0).body.writeTo(it) }.readUtf8())
@@ -56,9 +56,100 @@ class PublicationTest {
         assertEquals(2, count)
     }
 
+    @Test fun mixedCarouselKeepsIdentityMetadataAndOrderAcrossMovesAndRemoval() {
+        val photo = draft().describe("Foto")
+        val video = DraftItem(draft().media.copy(mime = "video/mp4", extension = "mp4"), "Filmato")
+        val mixed = photo.copy(items = photo.items + video, sensitive = true, reason = "  Spoiler 🌿  ",
+            version = " 1.2 ", caption = "Testo").move(1)
+        assertEquals(photo.media, mixed.media)
+        val allowed = limits().put("maxVideoAttachmentBytes", 5000)
+        val body = mixed.multipart(allowed)
+        assertEquals(3, body.size)
+        val json = JSONObject(Buffer().also { body.part(0).body.writeTo(it) }.readUtf8())
+        assertTrue(json.getBoolean("postCW"))
+        assertEquals("Spoiler 🌿", json.getString("postCWText"))
+        assertFalse(json.has("postAttributes"))
+        val generator = json.getJSONObject("postGenerator")
+        assertEquals("ImagoBook", generator.getString("name"))
+        assertEquals("Android", generator.getString("platform"))
+        assertEquals("1.2", generator.getString("version"))
+        for ((i, alt) in listOf("Filmato", "Foto").withIndex()) {
+            val item = json.getJSONArray("postAttachments").getJSONObject(i)
+            assertEquals(alt, item.getString("mediaAltText"))
+            assertEquals("attachment${i + 1}", item.getString("filePart"))
+            assertFalse(item.has("mediaExif"))
+            assertTrue(body.part(i + 1).headers!!["Content-Disposition"]!!.contains("attachment${i + 1}"))
+        }
+        assertEquals("video/mp4", body.part(1).body.contentType().toString())
+        assertEquals("image/jpeg", body.part(2).body.contentType().toString())
+        val removed = mixed.without(video.media.file)
+        assertEquals(0, removed.index)
+        assertEquals("Foto", removed.selected.alt)
+        assertEquals(removed, removed.without(removed.media.file))
+        assertEquals(UploadIssue.FULL, assertThrows(UploadError::class.java) {
+            mixed.multipart(allowed.put("maxAttachmentsPerPost", 1))
+        }.issue)
+        assertFalse(mixed.describe("🌿".repeat(1001)).copy(index = 0).valid)
+    }
+
+    @Test fun warningIsOptionalTrimmedAndCountsCodePoints() {
+        val draft = draft().copy(sensitive = true, reason = "🌿".repeat(255) + "  ")
+        fun fields(value: Draft) = JSONObject(Buffer().also { value.multipart(limits()).part(0).body.writeTo(it) }.readUtf8())
+        assertEquals(255, draft.reasonLength)
+        assertTrue(fields(draft).getBoolean("postCW"))
+        assertFalse(fields(draft.copy(reason = " ")).has("postCWText"))
+        val long = draft.copy(reason = draft.reason + "x")
+        assertFalse(long.valid)
+        assertThrows(IllegalArgumentException::class.java) { fields(long) }
+        val off = fields(long.copy(sensitive = false, version = "x".repeat(33)))
+        assertFalse(off.has("postCW"))
+        assertFalse(off.has("postCWText"))
+        assertFalse(off.getJSONObject("postGenerator").has("version"))
+    }
+
+    @Test fun sameUploadCannotDispatchTwiceEvenAfterALostResponse() {
+        val draft = draft()
+        val attempt = Upload {}
+        var posts = 0
+        val api = OpenBook(Transport { request ->
+            if (request.method == "GET") Reply(200, fixture("instance"))
+            else {
+                posts++
+                throw java.io.IOException()
+            }
+        })
+        assertEquals(Publication.Uncertain, api.submit(session, draft, attempt) {})
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            api.submit(session, draft, attempt) {}
+        }
+        assertEquals(1, posts)
+        assertFalse(attempt.stop())
+    }
+
+    @Test fun progressCountsMultipartBytesAndStoppedRequestCannotBeReplayed() {
+        val draft = draft()
+        draft.media.file.writeBytes(ByteArray(120000))
+        val body = draft.multipart(limits())
+        val updates = mutableListOf<UploadProgress>()
+        val upload = Upload { updates.add(it) }
+        val sink = Buffer()
+        val tracked = upload.tracking(body)
+        assertTrue(tracked.isOneShot())
+        tracked.writeTo(sink)
+        assertEquals(0L, updates.first().bytes)
+        assertEquals(body.contentLength(), sink.size)
+        assertEquals(UploadProgress(sink.size, sink.size), updates.last())
+        assertTrue(updates.size > 2)
+        assertTrue(updates.zipWithNext().all { (a, b) -> a.bytes < b.bytes })
+        assertTrue(upload.stop())
+        assertFalse(upload.begin())
+        val api = OpenBook(Transport { check(it.method == "GET"); Reply(200, fixture("instance")) })
+        assertThrows(java.util.concurrent.CancellationException::class.java) { api.submit(session, draft, upload) {} }
+    }
+
     @Test fun policyBlocksUnsupportedMediaAndCountsTheEntireRequestBeforeUpload() {
         val draft = draft()
-        val video = draft.copy(media = draft.media.copy(mime = "video/mp4", extension = "mp4"))
+        val video = Draft(draft.media.copy(mime = "video/mp4", extension = "mp4"))
         assertEquals(UploadIssue.NO_VIDEO, assertThrows(UploadError::class.java) { video.multipart(limits()) }.issue)
         assertThrows(UploadError::class.java) { draft.multipart(limits().put("maxAttachmentsPerPost", 0)) }
         assertThrows(UploadError::class.java) { draft.multipart(limits().put("maxAttachmentBytes", 4)) }
@@ -66,8 +157,8 @@ class PublicationTest {
         assertThrows(IllegalArgumentException::class.java) { draft.multipart(limits().put("maxAttachmentBytes", "999")) }
         val allowed = limits().put("maxRequestBytes", JSONObject.NULL).put("maxVideoAttachmentBytes", 5)
         assertTrue(video.multipart(allowed).contentLength() > 5)
-        assertEquals(1000, draft.copy(alt = "🌿".repeat(1000)).altLength)
-        assertThrows(IllegalArgumentException::class.java) { draft.copy(alt = "🌿".repeat(1001)).multipart(allowed) }
+        assertEquals(1000, draft.describe("🌿".repeat(1000)).selected.altLength)
+        assertThrows(IllegalArgumentException::class.java) { draft.describe("🌿".repeat(1001)).multipart(allowed) }
         val api = OpenBook(Transport { check(it.method == "GET"); Reply(200, "{}") })
         assertThrows(org.json.JSONException::class.java) { api.submit(session, draft) { fail() } }
     }
@@ -107,7 +198,7 @@ class PublicationTest {
                 }
             }
         })
-        assertEquals(Publication.Accepted(id), api.submit(session, draft) {})
+        assertEquals(Publication.Accepted(null), api.submit(session, draft) {})
         assertEquals(Publication.Accepted(id), api.publication(session, id))
         assertEquals(id, Reply(202, "", location = monitor).monitorId(session.instance))
         assertNull(Reply(202, "", location = "https://other.example$PUBLICATIONS$id").monitorId(session.instance))

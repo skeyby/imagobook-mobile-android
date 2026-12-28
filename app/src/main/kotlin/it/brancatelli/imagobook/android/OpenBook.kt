@@ -106,6 +106,7 @@ class ApiTransport : Transport {
             }).build()
         val publication = request.method == "POST" && request.url.encodedPath == POSTS
         val call = http.newCall(outbound)
+        request.tag(Upload::class.java)?.attach(call)
         if (publication) call.timeout().timeout(10, TimeUnit.MINUTES)
         return call.execute().use { response ->
             // Once received, a creation status is definitive even if the body is truncated.
@@ -179,12 +180,17 @@ class OpenBook(internal val transport: Transport, private val now: () -> Long = 
         throw Failure(problem, response.status)
     }
 
-    fun submit(session: Session, draft: Draft, beforeUpload: () -> Unit): Publication {
+    internal fun uploadLimits(session: Session): JSONObject {
         val info = read(session.instance.resolve("/rest/v1/instance")!!, session)
-        val limits = JSONObject(info.body).getJSONObject("instanceUploadLimits")
-        val upload = draft.multipart(limits)
-        val request = authenticated(session.instance.resolve(POSTS)!!, session).post(upload).build()
+        return JSONObject(info.body).getJSONObject("instanceUploadLimits")
+    }
+
+    internal fun submit(session: Session, draft: Draft, transfer: Upload? = null, beforeUpload: () -> Unit): Publication {
+        val upload = draft.multipart(uploadLimits(session))
+        val request = authenticated(session.instance.resolve(POSTS)!!, session)
+            .tag(Upload::class.java, transfer).post(transfer?.tracking(upload) ?: upload).build()
         beforeUpload()
+        if (transfer?.begin() == false) throw java.util.concurrent.CancellationException()
         val response = try {
             transport.send(request)
         } catch (e: java.util.concurrent.CancellationException) {

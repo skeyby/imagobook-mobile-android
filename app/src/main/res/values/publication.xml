@@ -15,7 +15,6 @@
     <string name="audience_unlisted">Everyone (outside World)</string>
     <string name="audience_followers">Followers only</string>
     <string name="include_city">Current location</string>
-    <string name="city_note">The original file may contain the capture location even when this option is off.</string>
     <string name="city_enabled">When publishing, your instance will receive approximate coordinates to find the nearest town.</string>
     <string name="publish">Publish</string>
     <string name="preparing">Preparing…</string>
@@ -32,7 +31,6 @@
     <string name="no_monitor">Your instance accepted the video without a verifiable receipt. Check your profile later.</string>
     <string name="uncertain">Publication not confirmed</string>
     <string name="duplicate_note">Your post may have arrived. Check your profile before sending again to avoid duplicates.</string>
-    <string name="allow_retry">Back to draft</string>
     <string name="check_publication">Check publication</string>
     <string name="close_post">Close</string>
     <string name="error_import">Could not prepare the file. Choose another photo or video.</string>
@@ -49,4 +47,19 @@
     <string name="error_rejected">The instance rejected the post. Check the content and file format.</string>
     <string name="error_monitor">Could not verify publication. Try again or check your profile later.</string>
     <string name="error_processing">Video processing failed. The post was not published.</string>
+    <string name="composer_add">Add photos or videos</string>
+    <string name="composer_earlier">Move left</string>
+    <string name="composer_later">Move right</string>
+    <string name="composer_manage">Organize attachments</string>
+    <string name="composer_remove">Remove</string>
+    <string name="composer_remove_prompt">Remove this item from the post?</string>
+    <string name="composer_stop">Stop upload</string>
+    <string name="composer_stop_prompt">Stop sending this post?</string>
+    <string name="composer_waiting">Waiting for confirmation…</string>
+    <string name="warning_reason">Reason (optional)</string>
+    <string name="warning_explanation">Readers choose whether to reveal the post and its attachments.</string>
+    <string name="warning_too_long">Use at most 255 characters.</string>
+    <string name="review_retry">Review before resending</string>
+    <string name="allow_retry">Allow another attempt</string>
+    <string name="possible_duplicate">Possible duplicate</string>
 </resources>

@@ -195,4 +195,7 @@
     <string name="profile_actions">Tilin toiminnot</string>
     <string name="block_named">Estä %1$s</string>
     <string name="unblock_named">Poista käyttäjän %1$s esto</string>
+    <string name="attachments_full">Palvelimen liitemäärän yläraja on saavutettu.</string>
+    <string name="bad_alt_position">Tarkista liitteen %1$d vaihtoehtoinen teksti</string>
+    <string name="upload_percent">Lähetetään %1$d%%</string>
 </resources>

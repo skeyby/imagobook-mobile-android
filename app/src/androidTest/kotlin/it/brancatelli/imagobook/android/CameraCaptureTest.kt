@@ -22,8 +22,11 @@ class CameraCaptureTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val scope = MainScope()
-    private val model = PostComposer(app, scope, Dispatchers.IO, OpenBook(Transport { error("Unexpected API") }),
-        { error("No session") }, { true }, { fail() }, { fail() })
+    private val model = PostComposer(app, scope, Dispatchers.IO, OpenBook(Transport {
+        check(it.method == "GET" && it.url.encodedPath == "/rest/v1/instance")
+        Reply(200, """{"instanceUploadLimits":{"maxAttachmentsPerPost":3,"maxAttachmentBytes":50000000,
+            "maxVideoAttachmentBytes":50000000,"maxRequestBytes":100000000}}""")
+    }), { Session(origin("example.org"), "client", "sample", null, Long.MAX_VALUE) }, { true }, { fail() }, { fail() })
 
     @After fun finish() {
         ui.runOnUiThread { model.reset() }
@@ -97,6 +100,25 @@ class CameraCaptureTest {
         waitForButton("Scatta foto")
         ui.onNodeWithContentDescription("Scegli dalla libreria").assertIsDisplayed()
         assertFalse(photo.file.exists())
+    }
+
+    @Test fun cameraCanAppendAnotherPhotoAndBackKeepsBoth() {
+        openCamera(false)
+        ui.onNodeWithContentDescription("Scatta foto").performClick()
+        val first = draft()
+        ui.onNodeWithText("Aggiungi foto o video").performScrollTo().performClick()
+        ui.onNodeWithText("Fotocamera").performClick()
+        waitForButton("Scatta foto")
+        ui.onNodeWithContentDescription("Scatta foto").performClick()
+        val second = draft()
+        assertNotEquals(first.file, second.file)
+        assertEquals(listOf(first, second), model.state!!.draft!!.items.map { it.media })
+        ui.onNodeWithContentDescription("Aggiungi foto o video").performScrollTo().performClick()
+        ui.onNodeWithText("Fotocamera").performClick()
+        waitForButton("Scatta foto")
+        ui.onNodeWithContentDescription("Indietro").performClick()
+        ui.onNodeWithContentDescription("Allegato 2 di 2").assertExists()
+        assertTrue(first.file.exists() && second.file.exists())
     }
 
     private fun recordVideo() {

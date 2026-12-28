@@ -93,13 +93,16 @@ class ImagoModel(
     // Home is the only feed allowed to complete underneath another screen.
     private val pendingHomeDetails = mutableMapOf<String, Post?>()
     private var homeTask: Job? = null
+    private var refreshAfterPublication = false
     private var accountTask: Job? = null
     var account by mutableStateOf(AccountState())
         private set
     var homeLoading by mutableStateOf(false)
         private set
     internal val composer = PostComposer(app, viewModelScope, worker, api, { credentials() },
-        { state.value.connected && state.value.key == 0 }, ::disconnect, { load(true) })
+        { state.value.connected && state.value.key == 0 }, ::disconnect, {
+            if (homeLoading) refreshAfterPublication = true else refreshHome()
+        })
 
     fun reaction(post: Post) = reactions[post.id] ?: Reaction(post)
 
@@ -230,6 +233,7 @@ class ImagoModel(
         deletionUncertain = false
         blockVersion++
         composer.reset()
+        refreshAfterPublication = false
         history.clear()
         pendingHomeDetails.clear()
         accountTask?.cancel()
@@ -334,6 +338,10 @@ class ImagoModel(
                 for (post in fresh) {
                     if (post.id !in writes) reactions[post.id] = Reaction(post)
                 }
+            }
+            if (home && refreshAfterPublication) {
+                refreshAfterPublication = false
+                refreshHome()
             }
         }
         if (home) homeTask = job else task = job

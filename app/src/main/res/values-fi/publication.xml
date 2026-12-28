@@ -15,7 +15,6 @@
     <string name="audience_unlisted">Kaikille (ei Maailma-syötteessä)</string>
     <string name="audience_followers">Vain seuraajille</string>
     <string name="include_city">Nykyinen sijainti</string>
-    <string name="city_note">Alkuperäinen tiedosto voi sisältää kuvauspaikan, vaikka tämä asetus olisi pois käytöstä.</string>
     <string name="city_enabled">Julkaistaessa palvelin saa likimääräiset koordinaattisi lähimmän kaupungin löytämiseksi.</string>
     <string name="publish">Julkaise</string>
     <string name="preparing">Valmistellaan…</string>
@@ -32,7 +31,6 @@
     <string name="no_monitor">Palvelin hyväksyi videon ilman tarkistettavaa kuittausta. Tarkista profiilisi myöhemmin.</string>
     <string name="uncertain">Julkaisua ei vahvistettu</string>
     <string name="duplicate_note">Julkaisu on voinut saapua perille. Tarkista profiilisi ennen uutta lähetystä välttääksesi kaksoiskappaleet.</string>
-    <string name="allow_retry">Takaisin luonnokseen</string>
     <string name="check_publication">Tarkista julkaisu</string>
     <string name="close_post">Sulje</string>
     <string name="error_import">Tiedoston valmistelu epäonnistui. Valitse toinen kuva tai video.</string>
@@ -49,4 +47,19 @@
     <string name="error_rejected">Palvelin hylkäsi julkaisun. Tarkista sisältö ja tiedostomuoto.</string>
     <string name="error_monitor">Julkaisua ei voitu vahvistaa. Yritä uudelleen tai tarkista profiilisi myöhemmin.</string>
     <string name="error_processing">Videon käsittely epäonnistui. Julkaisua ei julkaistu.</string>
+    <string name="composer_add">Lisää kuvia tai videoita</string>
+    <string name="composer_earlier">Siirrä vasemmalle</string>
+    <string name="composer_later">Siirrä oikealle</string>
+    <string name="composer_manage">Järjestä liitteitä</string>
+    <string name="composer_remove">Poista</string>
+    <string name="composer_remove_prompt">Poistetaanko tämä liite julkaisusta?</string>
+    <string name="composer_stop">Keskeytä lähetys</string>
+    <string name="composer_stop_prompt">Keskeytetäänkö julkaisun lähetys?</string>
+    <string name="composer_waiting">Odotetaan vahvistusta…</string>
+    <string name="warning_reason">Syy (valinnainen)</string>
+    <string name="warning_explanation">Lukijat voivat valita, haluavatko he nähdä julkaisun ja sen liitteet.</string>
+    <string name="warning_too_long">Enintään 255 merkkiä.</string>
+    <string name="review_retry">Tarkista ennen uutta lähetystä</string>
+    <string name="allow_retry">Salli uusi yritys</string>
+    <string name="possible_duplicate">Mahdollinen kaksoiskappale</string>
 </resources>

@@ -44,6 +44,7 @@ internal fun Context.prepareMedia(file: File): DraftFile {
     BitmapFactory.decodeFile(file.path, info)
     when (info.outMimeType) {
         "image/jpeg" -> return DraftFile(file, "image/jpeg", "jpg")
+        "image/avif" -> return DraftFile(file, "image/avif", "avif")
         "image/png" -> return DraftFile(file, "image/png", "png")
         "image/webp" -> return DraftFile(file, "image/webp", "webp")
         "image/gif" -> return DraftFile(file, "image/gif", "gif")

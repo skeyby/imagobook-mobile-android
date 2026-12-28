@@ -7,8 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.camera.core.ZoomState
 import androidx.compose.animation.core.Animatable
@@ -58,7 +56,6 @@ internal fun PostCamera(model: PostComposer, modifier: Modifier) {
     var requested by rememberSaveable { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     val permission = rememberLauncherForActivityResult(RequestPermission()) { allowed = it }
-    val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> uri?.let(model::select) }
     LaunchedEffect(resumed) {
         if (hasCamera && resumed) {
             allowed = granted(Manifest.permission.CAMERA)
@@ -72,7 +69,7 @@ internal fun PostCamera(model: PostComposer, modifier: Modifier) {
     val session = remember(allowed, owner, attempt) {
         if (allowed) CameraSession(context, owner, model) else null
     }
-    val busy = model.state?.busy == DraftWork.CAPTURE
+    val busy = model.state?.busy != null
     // Permission results can arrive before ON_RESUME. Only resume this recording request.
     var startVideo by remember(session) { mutableStateOf(false) }
     val microphone = rememberLauncherForActivityResult(RequestPermission()) { granted ->
@@ -117,10 +114,7 @@ internal fun PostCamera(model: PostComposer, modifier: Modifier) {
             else -> session.capture()
         }
     }
-    fun library() {
-        try { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
-        catch (_: Exception) { model.unavailable() }
-    }
+    fun library() = model.requestSource(camera = false)
 
     BoxWithConstraints(modifier) {
         // Keep the same PreviewView when the controls move to the side in landscape.

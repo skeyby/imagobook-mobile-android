@@ -81,13 +81,13 @@ Verificati codice ASCII, scadenza, rotazione, stato incerto, annullamento della 
 - [x] Menu del profilo con condivisioni e blocco, link violetti e sfondo traslucido dell’autore adattato al tema.
 - [x] Icona di scatto più grande e pubblico del post nelle tre lingue, senza modifiche ai valori REST.
 
-## 7. Pubblicazione dei post, rinviata
+## 7. Pubblicazione dei post
 
 Riferimenti iOS `60c6622`, `478d3f6`, `d3b45ac`, `5caaa49`, `5569d2f`.
 
-- [ ] Carosello ordinato foto/video, aggiunta e rimozione, testo alternativo per elemento, didascalia e pubblico comuni. Rileggere i limiti dell'istanza e validare l'intera bozza.
-- [ ] Multipart con file numerati, progresso in byte, annullamento, file temporanei vivi fino alla conclusione. Distinguere 201 da 202 per l'intero carosello con video. Coordinare il refresh Home con la paginazione.
-- [ ] Avviso facoltativo comune, motivo facoltativo fino a 255 scalari Unicode, `postGenerator` con piattaforma Android e versione pubblica. Tenere separati posizione attuale opt-in ed EXIF. La lettura EXIF su iOS non implica l'invio di nuovi campi.
+- [x] Carosello ordinato foto/video, aggiunta e rimozione, testo alternativo per elemento, didascalia e pubblico comuni. Rileggere i limiti dell'istanza e validare l'intera bozza.
+- [x] Multipart con file numerati, progresso in byte, annullamento, file temporanei vivi fino alla conclusione. Distinguere 201 da 202 per l'intero carosello con video. Coordinare il refresh Home con la paginazione.
+- [x] Avviso facoltativo comune, motivo facoltativo fino a 255 scalari Unicode, `postGenerator` con piattaforma Android e versione pubblica. Tenere separati posizione attuale opt-in ed EXIF. La lettura EXIF su iOS non implica l'invio di nuovi campi.
 
 ## Verifica e confini
 
@@ -95,11 +95,12 @@ Per ogni blocco aggiornare [architettura](ARCHITECTURE.md) e test pertinenti. Us
 
 I commit `b69dfed`, `71fc034`, `b27f749`, `ae285bb` e `7c6033e` riguardano build, privacy Apple e guide. Riprendere le spiegazioni su EXIF e posizione nella documentazione Android. Valutare screenshot e scheda Google Play in fase di distribuzione. Nessun porting di configurazioni Apple. Fuori dalla parità iOS attuale restano inbox, notifiche, ricerca generale, creazione di citazioni e risposte annidate in scrittura.
 
-### Esito della verifica completa dopo la revisione
+### Esito della verifica completa della fase 7
 
 - [x] Controllo OpenAPI, collegamenti relativi e spaziatura.
-- [x] 257 risorse testuali per lingua con parametri corrispondenti.
-- [x] Build debug, lint (0 errori, 10 avvisi) e 57 test unitari.
-- [x] 68 test strumentali su emulatore Android 17, inclusa CameraX con fotocamera sintetica, nessun test saltato. Le operazioni di rete sono simulate.
+- [x] 273 risorse testuali per lingua con parametri corrispondenti.
+- [x] Build debug, lint (0 errori, 10 avvisi) e 61 test unitari.
+- [x] 74 test strumentali su emulatore Android 17, inclusa CameraX con fotocamera sintetica, nessun test saltato. Le operazioni di rete sono simulate.
 - [x] Controllo visivo del nome dell’autore nei due temi e test dei colori AVIF PQ e HLG.
+- [x] Selezione simulata di foto e video, aggiunta di un secondo scatto, riordino con testo alternativo, avviso comune, interruzione e gestione dell’esito incerto. Nessuna pubblicazione reale.
 - [ ] Collaudo su istanza di prova e dispositivo fisico. Nessuna operazione distruttiva su account reali fa parte dei test automatici.

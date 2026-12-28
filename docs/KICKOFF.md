@@ -15,7 +15,7 @@ Sviluppiamo un client nativo Android di ImagoBook. Il riferimento funzionale e v
 | Commenti | Foto e video in un carosello per risposta, con frecce e contatore centrati in basso. Gli altri allegati sono link espliciti. Oltre il terzo livello compare il nome dell’autore a cui si risponde. |
 | Profili e hashtag | Avatar, handle e biografia. Gallerie con gli stessi componenti della Home. Menzioni complete e hashtag navigabili, condivisione di sistema, follow e conferma della revoca. |
 | Fotocamera | Dalla Home si apre il mirino con accesso alla libreria, selezione Foto/Video, zoom con gesto e pulsanti e messa a fuoco al tocco sui dispositivi compatibili. |
-| Pubblicazione | Una foto o un video dalla fotocamera o dalla libreria. Testo, descrizione alternativa, pubblico e posizione facoltativa disattivata inizialmente. Per HEIC/HEIF creare automaticamente una copia JPEG, conservare l’originale e avvisare solo in caso di errore. Distinguere pubblicazione confermata, elaborazione video e risultato incerto. |
+| Pubblicazione | Foto e video dalla fotocamera o dalla libreria. Carosello ordinato, descrizione alternativa per allegato, testo e pubblico comuni, avviso facoltativo e posizione disattivata inizialmente. Per HEIC/HEIF creare automaticamente una copia JPEG, conservare l’originale e avvisare solo in caso di errore. Distinguere pubblicazione confermata, elaborazione video e risultato incerto. |
 
 La specifica OpenBook aggiornata in `26dbdc8d` chiarisce che la timeline può includere post e rilanci già visibili di profili con richiesta di follow in attesa. I contenuti riservati ai follower richiedono l’approvazione. Non scartare elementi della timeline in base allo stato del follow.
 

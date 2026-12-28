@@ -195,4 +195,7 @@
     <string name="profile_actions">Azioni account</string>
     <string name="block_named">Blocca %1$s</string>
     <string name="unblock_named">Sblocca %1$s</string>
+    <string name="attachments_full">Hai raggiunto il limite di allegati dell’istanza.</string>
+    <string name="bad_alt_position">Controlla il testo alternativo dell’allegato %1$d</string>
+    <string name="upload_percent">Invio %1$d%%</string>
 </resources>
