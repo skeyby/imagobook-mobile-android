@@ -24,6 +24,7 @@ On Android 13 and later, choose English, Finnish or Italian in the system app la
 
 ## Current scope
 
+- Open Settings from the account menu for instance contacts, policies, app support and blocked accounts. Report another person’s post or comment from its menu. Block someone from a post, comment or profile. Unblocking does not restore follows.
 - Browser sign-in with PKCE, encrypted session restoration, token renewal and local sign-out.
 - Personal timeline, visual attachment filtering, continuous pagination, refresh and explicit retry.
 - Pull down at the top of Home, a profile, a hashtag or a post to refresh it. The account menu refreshes Home from any of those screens while keeping the current screen open. Refreshing a post checks the current content warning before reloading comments.

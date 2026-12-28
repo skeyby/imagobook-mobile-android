@@ -69,7 +69,8 @@ fun Browse(state: Screen, model: ImagoModel) {
 fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
     val home = state.key == 0
     val detail = state.detail
-    val target = state.followTarget(model.account.person)
+    val limited = state.profile?.let { model.relation(it.author.id)?.restricted } == true
+    val target = state.followTarget(model.account.person).takeUnless { limited }
     LaunchedEffect(target) {
         if (target != null) model.follow(target)
     }
@@ -170,7 +171,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                     items(thread, key = { it.key }) { row ->
                         val fullscreen = fullscreenRow == row.key
                         val active = fullscreen || (foreground && !menu && fullscreenRow == null && row.key in visible)
-                        CommentRow(row, model::profile, model::navigate, videos, active, fullscreen) { expanded ->
+                        CommentRow(row, model, checkNotNull(detail.post), videos, active, fullscreen) { expanded ->
                             if (expanded) fullscreenRow = row.key
                             else if (fullscreenRow == row.key) fullscreenRow = null
                         }
@@ -195,6 +196,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                             }
                             state.social is SocialLink.Tag && posts.isEmpty() && !state.more ->
                                 Text(stringResource(R.string.tag_empty, state.social.title))
+                            limited -> Text(stringResource(R.string.restricted_profile))
                             detail == null && posts.isEmpty() && !state.more && state.profileIssue == null ->
                                 Text(stringResource(if (home) R.string.empty else R.string.profile_empty))
                         }

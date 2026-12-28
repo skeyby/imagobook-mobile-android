@@ -48,6 +48,8 @@ class BrowseTest {
     private val profilePages = AtomicInteger()
     @Volatile private var headerFailure = false
     @Volatile private var feedFailure = false
+    @Volatile private var moderation = false
+    @Volatile private var blocked = false
     private val sent = AtomicInteger()
     private val recipient = "01900000-0000-7000-8000-000000000022"
     private val likes = AtomicInteger()
@@ -82,6 +84,18 @@ class BrowseTest {
         store.save(Session(origin("https://example.org"), "public", "dummy", null, Long.MAX_VALUE))
         val api = OpenBook(Transport { request ->
             when (request.url.encodedPath) {
+                "/rest/v1/instance" -> Reply(200, """{"instanceName":"Imago Social",
+                    "instanceDescription":"Fotografia e viaggi","instanceRulesUrl":"https://example.org/rules",
+                    "instanceContactEmail":"info@example.org","instancePrivacyPolicyUrl":"https://example.org/privacy"}""")
+                "/rest/v1/me/blocks" -> Reply(200, if (blocked) "[" + author.replace(person, recipient).replace("Alex", "Sara") + "]" else "[]")
+                "/rest/v1/persons/$recipient/block" -> {
+                    blocked = request.method == "PUT"
+                    Reply(200, """{"blocking":$blocked,"blockedBy":false}""")
+                }
+                "$POSTS/$post/reports", "$POSTS/$post/comments/$person/reports" -> {
+                    sent.incrementAndGet()
+                    Reply(204, "")
+                }
                 "/rest/v1/me" -> Reply(200, """{"myPerson":$profile}""")
                 "/rest/v1/persons/$person" -> {
                     profiles.incrementAndGet()
@@ -101,7 +115,8 @@ class BrowseTest {
                     when {
                         limited -> Reply(429, "")
                         removed && comments.get() > 0 -> Reply(404, "")
-                        else -> Reply(200, entry(changed))
+                        else -> Reply(200, if (moderation) entry(changed).replace(author,
+                            author.replace(person, recipient).replace("Alex", "Sara")) else entry(changed))
                     }
                 }
                 "$POSTS/$post/announce" -> Reply(204, "")
@@ -115,7 +130,8 @@ class BrowseTest {
                     }
                     comments.incrementAndGet()
                     if (commentStatus == 404) changed = true
-                    Reply(commentStatus, "[$comment]")
+                    Reply(commentStatus, if (moderation) "[" + comment.replace(author,
+                        author.replace(person, recipient).replace("Alex", "Sara")) + "]" else "[$comment]")
                 }
                 "$POSTS/$post/like" -> {
                     if (limited) return@Transport Reply(429, "")
@@ -186,6 +202,44 @@ class BrowseTest {
         waitFor(hasContentDescription("Foto 2 di 2"))
         ui.onNodeWithText("Nikon Z 6").assertDoesNotExist()
         assertEquals(0, likes.get())
+    }
+
+    @Test fun reportBlockAndUnblockInSettings() {
+        moderation = true
+        fun tap(text: String) {
+            val control = hasText(text) and hasClickAction()
+            waitFor(control)
+            ui.onNode(control).performClick()
+        }
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText("Che bella luce!"))
+        ui.onNodeWithContentDescription("Azioni commento").performClick()
+        tap("Segnala commento")
+        tap("Molestie")
+        ui.waitForIdle()
+        snapshot("report")
+        tap("Invia")
+        waitFor(hasText("Segnalazione ricevuta"))
+        assertEquals(1, sent.get())
+        tap("Chiudi")
+        ui.onNodeWithContentDescription("Azioni post").performClick()
+        tap("Blocca account")
+        tap("Blocca account")
+        waitFor(hasText("Account bloccato"))
+        tap("Chiudi")
+        ui.onNodeWithContentDescription("Indietro").performClick()
+        ui.onNodeWithText("Un viaggio").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Account").performClick()
+        tap("Impostazioni")
+        waitFor(hasText("Imago Social"))
+        ui.waitForIdle()
+        snapshot("settings")
+        tap("Account bloccati")
+        waitFor(hasText("Sara"))
+        tap("Sblocca account")
+        tap("Sblocca account")
+        waitFor(hasText("Account sbloccato"))
+        assertFalse(blocked)
     }
 
     @Test fun commentShareAndBoost() {

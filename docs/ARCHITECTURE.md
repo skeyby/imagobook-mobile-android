@@ -64,3 +64,5 @@ Visibilità e posizione sono raggruppate sotto l’anteprima. ImagoBook chiede i
 Le letture canoniche riconciliano le righe conservate nella cronologia per ID, mantenendo contesto del rilancio e posizione. Durante una lettura Home le correzioni arrivate dal dettaglio vengono riapplicate prima di mostrare la pagina. Su 403 e 404 la riga inaccessibile scompare. Un duplicato oscurato prevale su un vecchio commento leggibile anche nella stessa pagina.
 
 I pannelli di interazione vivono in memoria nel modello, condividono la coda della sessione e vengono invalidati al logout. Una sola operazione per volta. Le bozze richiedono conferma di scarto, gli invii incerti richiedono conferma esplicita per riprovare. La lettura delle pagine di commenti riparte alla chiusura del pannello.
+
+La prima pagina dei blocchi accompagna la lettura iniziale di /me. Le pagine successive sono nelle impostazioni. Il profilo legge le due direzioni separatamente dal follow. Un blocco confermato invalida le relazioni e filtra anche la cronologia, incluse citazioni, rilanci e commenti. Una lettura incompleta non cancella restrizioni note. Solo i blocchi in uscita si possono rimuovere.

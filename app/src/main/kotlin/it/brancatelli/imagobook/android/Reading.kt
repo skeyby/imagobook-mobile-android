@@ -82,7 +82,7 @@ fun Avatar(author: Author, size: Dp) {
 
 @Composable
 internal fun CommentRow(
-    row: ReplyRow, onProfile: (Author) -> Unit, navigate: (SocialLink) -> Unit, videos: FeedVideos,
+    row: ReplyRow, model: ImagoModel, post: Post, videos: FeedVideos,
     active: Boolean, fullscreen: Boolean, onFullscreen: (Boolean) -> Unit
 ) {
     val item = row.comment
@@ -114,14 +114,17 @@ internal fun CommentRow(
         if (item.author.deleted) Text(stringResource(R.string.deleted_author), style = MaterialTheme.typography.bodySmall)
         else {
             val open = stringResource(R.string.open_comment_author, item.author.name)
-            Row(Modifier.clickable(role = Role.Button) { onProfile(item.author) }
-                .heightIn(min = 44.dp).clearAndSetSemantics { contentDescription = open; stateDescription = reply },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Avatar(item.author, 24.dp)
-                Text(item.author.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).clickable(role = Role.Button) { model.profile(item.author) }
+                    .heightIn(min = 44.dp).clearAndSetSemantics { contentDescription = open; stateDescription = reply },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Avatar(item.author, 24.dp)
+                    Text(item.author.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                }
+                CommentActions(model, post, item)
             }
         }
-        if (item.content.isNotBlank()) SelectionContainer { RichText(item.content, navigate, baseUri = item.uri) }
+        if (item.content.isNotBlank()) SelectionContainer { RichText(item.content, model::navigate, baseUri = item.uri) }
         if (item.edited) Text(stringResource(R.string.edited), style = MaterialTheme.typography.labelSmall, color = secondary)
         val (visuals, files) = remember(item.attachments) { item.attachments.partition { it.visual } }
         if (visuals.isNotEmpty()) {

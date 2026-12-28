@@ -288,7 +288,7 @@ class OpenBook(internal val transport: Transport, private val now: () -> Long = 
     }
 
     fun page(session: Session, next: HttpUrl?, source: Source = Source.Home): Page {
-        require(source !is Source.Comments)
+        require(source !is Source.Comments && source != Source.Blocks)
         val url = source.url(session.instance, next)
         val response = read(url, session)
         val posts = decodePosts(response.body)

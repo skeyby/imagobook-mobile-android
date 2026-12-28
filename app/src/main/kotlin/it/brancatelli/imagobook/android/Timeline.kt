@@ -15,6 +15,7 @@ fun checkedId(value: String) = value.lowercase().also {
 }
 
 sealed class Source(val path: String, val query: String) {
+    object Blocks : Source("/rest/v1/me/blocks", "limit=20")
     object Home : Source(POSTS, "engine=timeline&sort=postTimelineAt&direction=desc&limit=20")
     class Person(id: String) : Source("/rest/v1/persons/" + checkedId(id) + "/posts", "sort=postTimelineAt&direction=desc")
     class Hashtag(tag: SocialLink.Tag) : Source("/rest/v1/hashtags/" + tag.name + "/posts", "sort=postPublishedAt&direction=desc&limit=20")
@@ -31,6 +32,7 @@ fun validatePage(url: HttpUrl, origin: HttpUrl, source: Source = Source.Home) {
         url.encodedPath == origin.newBuilder().encodedPath(source.path).build().encodedPath)
     val names = url.queryParameterNames
     val allowed = when (source) {
+        Source.Blocks -> setOf("limit", "after")
         Source.Home -> setOf("engine", "limit", "sort", "direction", "after", "afterAt")
         is Source.Person -> setOf("sort", "direction", "after", "afterAt")
         is Source.Comments, is Source.Hashtag -> setOf("sort", "direction", "limit", "after")
@@ -39,6 +41,7 @@ fun validatePage(url: HttpUrl, origin: HttpUrl, source: Source = Source.Home) {
     fun param(key: String) = url.queryParameter(key).orEmpty()
     checkPage(uuid.matches(param("after")))
     checkPage("limit" !in names || param("limit").toIntOrNull() in 1..100)
+    if (source == Source.Blocks) return
     if (source is Source.Comments || source is Source.Hashtag) {
         val comments = source is Source.Comments
         checkPage("sort" !in names || param("sort") == (if (comments) "commentPublishedAt" else "postPublishedAt"))

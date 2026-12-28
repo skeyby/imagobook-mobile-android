@@ -101,10 +101,16 @@ fun AccountMenu(state: Screen, model: ImagoModel, expanded: Boolean, show: (Bool
                 show(false)
                 model.refreshHome()
             }
+            AccountRow(stringResource(R.string.settings), icon = {
+                Icon(painterResource(R.drawable.post_info), null)
+            }) {
+                show(false)
+                model.showPanel(SettingsPanel(host))
+            }
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.error) {
                 AccountRow(stringResource(R.string.logout), icon = { Icon(painterResource(R.drawable.logout), null) }) {
                     show(false)
-                    model.disconnect()
+                    model.showPanel(DisconnectPanel())
                 }
             }
         }
@@ -142,6 +148,9 @@ fun ProfileHeader(profile: Profile?, tag: SocialLink.Tag?, target: FollowTarget?
             val item = if (tag != null) SharedItem("hashtag", tag.name, title, title)
                 else SharedItem("person", checkNotNull(profile).author.id, title, title)
             ShareMenu(item, model, if (tag == null) R.string.share_profile else R.string.share_tag)
+        }
+        if (profile != null && model.account.person?.let { it.id != profile.author.id } == true && !model.blocksUnavailable) {
+            BlockButton(model, profile.author)
         }
         follow?.issue?.let {
             val reason = when (it) {

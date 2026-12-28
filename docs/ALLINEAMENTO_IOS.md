@@ -59,9 +59,11 @@ Verificati 46 test unitari, 17 test di navigazione e interazione su emulatore, b
 
 iOS `ecb05b8`, `4179a3b`, `24bfa25`. Percorsi relativi a `/rest/v1`.
 
-- [ ] Impostazioni dal menu account. Estendere la lettura di `GET /instance` con nome, icona, descrizione, regole, privacy, contatto ed email. Validare link e distinguere assistenza dell'app, disconnessione locale e cancellazione.
-- [ ] **Segnalazioni (2)** — `POST /posts/{postId}/reports` e `POST /posts/{postId}/comments/{commentId}/reports`. Motivo obbligatorio, dettagli fino a 1000 caratteri, conferma 204. Escludere contenuti propri, diretti, oscurati e autori eliminati. Testare duplicati e 429.
-- [ ] **Blocchi (4)** — `GET/PUT/DELETE /persons/{personId}/block` e `GET /me/blocks` paginato. Conferma esplicita, separare `blocking` da `blockedBy`, riconciliare follow, richieste, rilanci, commenti e feed. Sbloccare non ripristina i follow. Testare risposte tardive e istanze precedenti.
+- [x] Impostazioni dal menu account. Estendere la lettura di `GET /instance` con nome, icona, descrizione, regole, privacy, contatto ed email. Validare link e distinguere assistenza dell'app, disconnessione locale e cancellazione.
+- [x] **Segnalazioni (2)** — `POST /posts/{postId}/reports` e `POST /posts/{postId}/comments/{commentId}/reports`. Motivo obbligatorio, dettagli fino a 1000 caratteri, conferma 204. Escludere contenuti propri, diretti, oscurati e autori eliminati. Testare duplicati e 429.
+- [x] **Blocchi (4)** — `GET/PUT/DELETE /persons/{personId}/block` e `GET /me/blocks` paginato. Conferma esplicita, separare `blocking` da `blockedBy`, riconciliare follow, richieste, rilanci, commenti e feed. Sbloccare non ripristina i follow. Testare risposte tardive e istanze precedenti.
+
+Verificati 50 test unitari, 17 test su emulatore, controllo REST, build e lint. Segnalazioni, blocchi e sblocchi simulati.
 
 ## 6. Cancellazione account
 

@@ -52,6 +52,7 @@ data class Screen(
     val personId: String? = null,
     val social: SocialLink? = null,
     val profile: Profile? = null,
+    val relation: Restriction? = null,
     val detail: Detail? = null,
     val reader: Timeline = Timeline(),
     val retryReset: Boolean = false
@@ -98,6 +99,45 @@ class ImagoModel(
         { state.value.connected && state.value.key == 0 }, ::disconnect, { load(true) })
 
     fun reaction(post: Post) = reactions[post.id] ?: Reaction(post)
+
+    private val restrictions = mutableStateMapOf<String, Restriction>()
+    private var blockVersion = 0L
+    internal var blocksUnavailable by mutableStateOf(false)
+        private set
+    internal fun relation(id: String) = restrictions[id]
+    private fun restrictedIds() = restrictions.filterValues { it.restricted }.keys
+    private fun updateBlock(id: String, result: Restriction) {
+        blockVersion++
+        val previous = restrictions.put(id, result)
+        if (!result.restricted && previous?.restricted != true) return
+        val target = FollowTarget.Person(id)
+        followJobs.remove(target)?.cancel()
+        follows.remove(target)
+    }
+
+    private fun filterBlocked() {
+        val ids = restrictedIds()
+        for (i in history.indices) history[i] = history[i].withRestrictions(ids)
+        state.value = state.value.withRestrictions(ids)
+    }
+
+    internal fun applyBlock(id: String, result: Restriction) {
+        updateBlock(id, result)
+        if (result.restricted) filterBlocked()
+    }
+
+    internal fun recordBlocks(authors: List<Author>, complete: Boolean) {
+        if (complete) {
+            val outgoing = authors.mapTo(mutableSetOf()) { it.id }
+            for ((id, previous) in restrictions.toMap()) {
+                if (previous.blocking && id !in outgoing) updateBlock(id, previous.copy(blocking = false))
+            }
+        }
+        for (person in authors) updateBlock(person.id, Restriction(true, relation(person.id)?.blockedBy == true))
+        filterBlocked()
+    }
+
+    internal fun unsupportedBlocks() { blocksUnavailable = true }
 
     internal var panel by mutableStateOf<ActionPanel?>(null)
         private set
@@ -159,6 +199,9 @@ class ImagoModel(
         panelJob?.cancel()
         panel = null
         uncertainBoosts.clear()
+        restrictions.clear()
+        blocksUnavailable = false
+        blockVersion++
         composer.reset()
         history.clear()
         pendingHomeDetails.clear()
@@ -197,6 +240,7 @@ class ImagoModel(
 
     private fun runWork(stateBefore: Screen = state.value, action: (Job) -> Screen) {
         val expected = reactionRevision
+        val expectedBlocks = blockVersion
         val home = stateBefore.connected && stateBefore.key == 0
         if (home) {
             homeTask?.cancel()
@@ -235,6 +279,10 @@ class ImagoModel(
                 }
             }
             if (!result.connected) resetBrowsing()
+            if (result.connected && expectedBlocks == blockVersion && result.relation != null &&
+                result.profile != null && result.relation !== stateBefore.relation) {
+                applyBlock(result.profile.author.id, result.relation)
+            }
             val canonical = result.detail
             if (canonical != null && (result.error in listOf(Problem.UNAVAILABLE, Problem.FORBIDDEN) ||
                     result.error == null && canonical.post !== stateBefore.detail?.post)) {
@@ -244,11 +292,13 @@ class ImagoModel(
                 if (homeLoading) pendingHomeDetails[id] = canonical.post
             }
             var completed = result.copy(loading = false, loadingProfile = false)
+            if (completed.profile?.author?.id?.let { relation(it)?.restricted } == true)
+                completed = completed.copy(posts = emptyList(), more = false)
             if (home) {
                 for ((id, post) in pendingHomeDetails) completed = completed.reconcile(id, post)
                 pendingHomeDetails.clear()
             }
-            display(completed)
+            display(completed.withRestrictions(restrictedIds()))
             if (result.connected && expected == reactionRevision && result.error == null) {
                 val fresh = if (result.detail != null) {
                     if (result.detail.post !== stateBefore.detail?.post) listOfNotNull(result.detail.post) else emptyList()
@@ -349,7 +399,18 @@ class ImagoModel(
         account = AccountState(previous, loading = true)
         accountTask = viewModelScope.launch {
             account = try {
-                AccountState(withContext(worker) { api.account(credentials()) })
+                val person = withContext(worker) { api.account(credentials()) }
+                if (previous == null && !blocksUnavailable) {
+                    val revision = blockVersion
+                    try {
+                        val page = withContext(worker) { api.blocks(credentials(), null) }
+                        if (revision == blockVersion) recordBlocks(page.authors, page.next == null)
+                    } catch (e: Exception) {
+                        ensureActive()
+                        if (e.readIssue().status in listOf(404, 405, 501)) unsupportedBlocks()
+                    }
+                }
+                AccountState(person)
             } catch (e: Exception) {
                 ensureActive()
                 if (e is Failure && e.problem in listOf(Problem.SESSION, Problem.CLIENT, Problem.STORAGE, Problem.DENIED)) {
@@ -411,7 +472,14 @@ class ImagoModel(
         return try {
             val person = if (mention != null) api.resolve(credentials(), mention) { active.ensureActive() }
                 else api.profile(credentials(), checkNotNull(current.personId))
-            current.copy(profile = person, profileIssue = null)
+            val relation = if (person.author.id == account.person?.id || blocksUnavailable) null else try {
+                api.blockStatus(credentials(), person.author.id)
+            } catch (e: Exception) {
+                active.ensureActive()
+                e.readIssue() // Never swallow terminal authentication failures.
+                null
+            }
+            current.copy(profile = person, profileIssue = null, relation = relation)
         } catch (e: Exception) {
             active.ensureActive()
             val issue = e.readIssue()
@@ -427,6 +495,8 @@ class ImagoModel(
             (reset || current.profile == null && current.profileIssue == null)
         runWork(current.copy(retryReset = reset, loadingProfile = header)) { active ->
             val page = if (header) readProfile(current, active) else current
+            if (header && page.relation?.restricted == true)
+                return@runWork page.copy(posts = emptyList(), more = false, reader = Timeline(), retryReset = false)
             if (mention && page.profile == null) {
                 return@runWork page.copy(posts = emptyList(), more = false, reader = Timeline(),
                     error = null, errorStatus = null, retryReset = false)
@@ -547,6 +617,7 @@ class ImagoModel(
     fun follow(target: FollowTarget, expected: FollowStatus? = null) {
         val current = state.value
         if (!current.connected || current.followTarget(account.person) != target || target in followJobs) return
+        if (target is FollowTarget.Person && relation(target.id)?.restricted == true) return
         if (expected != null && follows[target]?.status != expected) return
         if (expected == FollowStatus.NONE && target is FollowTarget.Person && current.profile?.canRequest != true) return
         follows[target] = FollowState(status = follows[target]?.status, busy = true)
@@ -580,6 +651,7 @@ class ImagoModel(
 
     fun react(post: Post, readOnly: Boolean = false) {
         val previous = reaction(post)
+        if (relation(post.author.id)?.restricted == true) return
         if (panel != null || !state.value.connected || previous.busy || (!readOnly && previous.mustRead)) return
         reactionRevision++
         reactions[post.id] = previous.copy(busy = true)

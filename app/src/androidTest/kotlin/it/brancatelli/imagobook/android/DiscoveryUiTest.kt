@@ -38,6 +38,8 @@ class DiscoveryUiTest {
         val api = OpenBook(Transport { request ->
             if (request.method == "GET") reads.add(request.url.encodedPath)
             when (val path = request.url.encodedPath) {
+                "/rest/v1/me/blocks" -> Reply(200, "[]")
+                "/rest/v1/persons/$person/block" -> Reply(200, """{"blocking":false,"blockedBy":false}""")
                 "/rest/v1/me" -> Reply(200, """{"myPerson":{"personId":"$post","personUsername":"me","personProfile":{}}}""")
                 POSTS -> Reply(200, "[$entry]")
                 "$POSTS/$post" -> Reply(200, entry)

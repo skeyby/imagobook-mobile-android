@@ -119,7 +119,7 @@ internal class SharePanel(private val item: SharedItem, private val self: String
             Button(enabled = !busy && term.trim().length >= 2, onClick = {
                 results = null
                 val query = term
-                model.perform(this, { recipients(it, query, self) }) { results = it }
+                model.perform(this, { recipients(it, query, self) }) { results = it.filterNot { person -> model.relation(person.author.id)?.restricted == true } }
             }) { Text(stringResource(R.string.search)) }
             results?.let { people ->
                 if (people.isEmpty()) Text(stringResource(R.string.no_results))
@@ -176,6 +176,7 @@ internal fun ShareMenu(item: SharedItem, model: ImagoModel, label: Int, post: Po
             }
             DropdownMenuItem(text = { Text(stringResource(R.string.share_private)) }, enabled = self != null,
                 onClick = { menu = false; model.showPanel(SharePanel(item, checkNotNull(self))) })
+            if (post != null) ModerationItems(model, post, null) { menu = false }
             item.external?.let { text ->
                 DropdownMenuItem(text = { Text(stringResource(R.string.share_out)) }, onClick = {
                     menu = false

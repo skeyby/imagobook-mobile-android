@@ -42,3 +42,9 @@ Il dettaglio legge `postPublishedAt`, `postAttributes.postLocation` e `postAttac
 - `POST /posts/{postId}/comments` invia solo commentContent al primo livello. Il 201 conferma anche senza un commento leggibile. Le creazioni attendono l'ultima pagina e vengono deduplicate.
 - `PUT/DELETE /posts/{postId}/announce` usa postDirectAnnounced. Rilancio solo pubblico o non in elenco (201/204), ritiro anche dopo restrizioni (204). Dopo esito incerto occorre rileggere il dettaglio.
 - `GET /search?type=profile` dalla seconda lettera e `POST /persons/{personId}/messages` con un riferimento in messageShare e testo facoltativo di massimo 5000 caratteri. Il 201 conferma il salvataggio locale. Il server verifica email e accesso. Nessun reinvio automatico.
+
+## Impostazioni e moderazione
+
+- `GET /instance` aggiunge nome, descrizione, icona, contatti e link HTTPS a privacy e regole.
+- `GET /me/blocks` segue Link verificati con after uguale all'ultimo ID. Il primo 404, 405 o 501 disabilita i blocchi nella sessione. `GET/PUT/DELETE /persons/{personId}/block` richiede 200 e due booleani coerenti, senza corpo in scrittura.
+- `POST /posts/{postId}/reports` e `POST /posts/{postId}/comments/{commentId}/reports` inviano reason e dettagli facoltativi fino a 1000 caratteri. Solo 204 conferma. Esclusi contenuti propri, diretti e oscurati.
