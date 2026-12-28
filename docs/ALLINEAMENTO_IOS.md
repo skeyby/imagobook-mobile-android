@@ -48,10 +48,12 @@ Verificati 42 test unitari e 25 casi su emulatore tra esecuzioni, inclusi zoom, 
 
 Riferimenti iOS `68a1a36`, `d3b45ac`. Queste operazioni esistevano già nel contratto Android.
 
-- [ ] Commento testuale di primo livello con Markdown e menzioni tramite `POST /posts/{postId}/comments`. Email verificata e post idoneo. Preservare bozza su errore, deduplicare il 201 con pagine in volo e rispettare il ripristino della copertura.
-- [ ] Rilancio e ritiro confermati tramite `PUT/DELETE /posts/{postId}/announce`. Usare `postDirectAnnounced`, distinguere le citazioni, consentire il ritiro dopo restrizioni e rileggere dopo un esito incerto.
-- [ ] Condivisione esterna del post tramite Android e invio privato di post, profilo o hashtag tramite `POST /persons/{personId}/messages`. Ricerca da due caratteri, escludere sé stessi, duplicati e account indisponibili. Un destinatario, un riferimento, testo facoltativo. Il 201 conferma il salvataggio locale.
-- [ ] Testare doppi tocchi, cambio account, vecchie risposte, assenza di reinvii automatici e risposte di successo con corpo illeggibile.
+- [x] Commento testuale di primo livello con Markdown e menzioni tramite `POST /posts/{postId}/comments`. Email verificata e post idoneo. Preservare bozza su errore, deduplicare il 201 con pagine in volo e rispettare il ripristino della copertura.
+- [x] Rilancio e ritiro confermati tramite `PUT/DELETE /posts/{postId}/announce`. Usare `postDirectAnnounced`, distinguere le citazioni, consentire il ritiro dopo restrizioni e rileggere dopo un esito incerto.
+- [x] Condivisione esterna del post tramite Android e invio privato di post, profilo o hashtag tramite `POST /persons/{personId}/messages`. Ricerca da due caratteri, escludere sé stessi, duplicati e account indisponibili. Un destinatario, un riferimento, testo facoltativo. Il 201 conferma il salvataggio locale.
+- [x] Testare doppi tocchi, cambio account, vecchie risposte, assenza di reinvii automatici e risposte di successo con corpo illeggibile.
+
+Verificati 46 test unitari, 17 test di navigazione e interazione su emulatore, build e lint. Trasporto simulato, nessun invio reale.
 
 ## 5. Impostazioni e moderazione
 

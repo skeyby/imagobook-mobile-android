@@ -115,7 +115,9 @@ class ApiTransport : Transport {
                 if (source.request(8L * 1024 * 1024 + 1)) throw IOException()
                 source.readUtf8()
             } catch (e: IOException) {
-                if (!publication || response.code != 202) throw e
+                val created = request.method == "POST" && response.code == 201 &&
+                    (request.url.encodedPath.endsWith("/comments") || request.url.encodedPath.endsWith("/messages"))
+                if (!created && !(publication && response.code == 202)) throw e
                 ""
             }
             Reply(response.code, body, response.headers("Link").joinToString(","), response.header("Location"))
@@ -123,7 +125,7 @@ class ApiTransport : Transport {
     }
 }
 
-class OpenBook(private val transport: Transport, private val now: () -> Long = System::currentTimeMillis) {
+class OpenBook(internal val transport: Transport, private val now: () -> Long = System::currentTimeMillis) {
     fun register(instance: HttpUrl): String {
         val json = JSONObject().put("client_name", "ImagoBook")
             .put("redirect_uris", JSONArray().put(OAuth.REDIRECT))
@@ -160,11 +162,11 @@ class OpenBook(private val transport: Transport, private val now: () -> Long = S
             now() + seconds * 1000)
     }
 
-    private fun authenticated(url: HttpUrl, session: Session) = Request.Builder().url(url)
+    internal fun authenticated(url: HttpUrl, session: Session) = Request.Builder().url(url)
         .header("Accept", "application/json, application/problem+json")
         .header("Authorization", "Bearer " + session.token)
 
-    private fun read(url: HttpUrl, session: Session): Reply {
+    internal fun read(url: HttpUrl, session: Session): Reply {
         val response = transport.send(authenticated(url, session).build())
         val problem = when (response.status) {
             200 -> return response

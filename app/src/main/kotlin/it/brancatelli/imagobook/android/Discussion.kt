@@ -31,8 +31,14 @@ data class Discussion(
     val next: HttpUrl? = null,
     private val cursors: Set<String> = emptySet(),
     val finished: Boolean = false,
-    val unsupported: Boolean = false
+    val unsupported: Boolean = false,
+    val pending: List<Comment> = emptyList()
 ) {
+    fun created(comment: Comment): Discussion {
+        if (comments.any { it.id == comment.id } || pending.any { it.id == comment.id }) return this
+        return if (finished) copy(comments = comments + comment) else copy(pending = pending + comment)
+    }
+
     fun append(page: DiscussionPage): Discussion {
         val cursor = page.next?.queryParameter("after")?.lowercase()
         val end = page.comments.isEmpty() || cursor == null || cursor in cursors
@@ -40,8 +46,9 @@ data class Discussion(
         for (comment in page.comments) {
             if (comment.hidden || comment.id !in merged) merged[comment.id] = comment
         }
+        if (end) for (item in pending) merged.putIfAbsent(item.id, item)
         return Discussion(merged.values.toList(), if (end) null else page.next,
-            if (cursor == null) cursors else cursors + cursor, end)
+            if (cursor == null) cursors else cursors + cursor, end, pending = if (end) emptyList() else pending)
     }
 
     // Rebuild after each page so a late parent can reclaim an orphan without affecting pagination.

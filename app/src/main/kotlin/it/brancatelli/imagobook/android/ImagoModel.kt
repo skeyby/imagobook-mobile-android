@@ -99,7 +99,66 @@ class ImagoModel(
 
     fun reaction(post: Post) = reactions[post.id] ?: Reaction(post)
 
+    internal var panel by mutableStateOf<ActionPanel?>(null)
+        private set
+    private var panelJob: Job? = null
+    internal val uncertainBoosts = mutableStateMapOf<String, Boolean>()
+
+    internal fun showPanel(next: ActionPanel?) {
+        if (panel?.busy == true || !state.value.connected) return
+        panel = next
+    }
+
+    internal fun <T> perform(panel: ActionPanel, action: OpenBook.(Session) -> T, done: (T) -> Unit) {
+        if (this.panel !== panel || panel.busy || !state.value.connected) return
+        panel.busy = true
+        panel.error = null
+        panel.status = null
+        panelJob = viewModelScope.launch {
+            try {
+                val result = withContext(worker) {
+                    val auth = credentials()
+                    ensureActive()
+                    api.action(auth)
+                }
+                if (this@ImagoModel.panel === panel) done(result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                if (e is Failure && e.problem in listOf(Problem.SESSION, Problem.CLIENT, Problem.STORAGE)) {
+                    disconnect(e.problem)
+                    return@launch
+                }
+                panel.failed(e, this@ImagoModel)
+            } finally {
+                panel.busy = false
+            }
+        }
+    }
+
+    internal fun createdComment(post: Post, comment: Comment?) {
+        val current = state.value
+        val detail = current.detail ?: return
+        if (!detail.readable || detail.post?.sameContent(post) != true) return
+        if (comment == null) refresh()
+        else state.value = current.copy(detail = detail.copy(discussion = detail.discussion.created(comment)))
+    }
+
+    internal fun boosted(post: Post) {
+        val current = state.value
+        val detail = current.detail ?: return
+        if (detail.post?.id != post.id) return
+        val updated = detail.post.copy(directBoost = post.directBoost != true)
+        state.value = current.copy(detail = detail.copy(post = updated))
+        for (i in history.indices) history[i] = history[i].reconcile(post.id, updated)
+        if (homeLoading) pendingHomeDetails[post.id] = updated
+    }
+
     private fun resetBrowsing() {
+        panelJob?.cancel()
+        panel = null
+        uncertainBoosts.clear()
         composer.reset()
         history.clear()
         pendingHomeDetails.clear()
@@ -180,6 +239,7 @@ class ImagoModel(
             if (canonical != null && (result.error in listOf(Problem.UNAVAILABLE, Problem.FORBIDDEN) ||
                     result.error == null && canonical.post !== stateBefore.detail?.post)) {
                 val id = canonical.source.id
+                if (canonical.post != null) uncertainBoosts.remove(id)
                 for (i in history.indices) history[i] = history[i].reconcile(id, canonical.post)
                 if (homeLoading) pendingHomeDetails[id] = canonical.post
             }
@@ -331,6 +391,7 @@ class ImagoModel(
         if (!current.connected || current.loading || (!reset && !current.more)) return
         if (!reset && !retry && current.error != null) return
         if (current.detail != null) {
+            if (panel != null) return
             loadDiscussion(current, current.detail, reset)
             return
         }
@@ -519,7 +580,7 @@ class ImagoModel(
 
     fun react(post: Post, readOnly: Boolean = false) {
         val previous = reaction(post)
-        if (!state.value.connected || previous.busy || (!readOnly && previous.mustRead)) return
+        if (panel != null || !state.value.connected || previous.busy || (!readOnly && previous.mustRead)) return
         reactionRevision++
         reactions[post.id] = previous.copy(busy = true)
         writes[post.id] = viewModelScope.launch {

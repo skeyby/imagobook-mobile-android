@@ -48,6 +48,8 @@ class BrowseTest {
     private val profilePages = AtomicInteger()
     @Volatile private var headerFailure = false
     @Volatile private var feedFailure = false
+    private val sent = AtomicInteger()
+    private val recipient = "01900000-0000-7000-8000-000000000022"
     private val likes = AtomicInteger()
     private val timelines = AtomicInteger()
     private val comments = AtomicInteger()
@@ -66,7 +68,7 @@ class BrowseTest {
         "postAttachments":[
             {"mediaId":"$person","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/a","mediaPreviewUrl":"https://example.org/preview/a","mediaAltText":"Fiume","mediaExif":{"make":"Nikon","model":"Nikon Z 6","focalLength":"50","iso":"200","fNumber":"2.8","exposureTime":"1/250"}},
             {"mediaId":"$post","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/b","mediaAltText":"Ponte"}],
-        "postMyInteractions":{"postLiked":${likes.get() > 0}}}"""
+        "postVisibility":"public","postMyInteractions":{"postDirectAnnounced":false,"postLiked":${likes.get() > 0}}}"""
 
     @Before fun start() {
         val loader = ImageLoader.Builder(app).components {
@@ -102,7 +104,15 @@ class BrowseTest {
                         else -> Reply(200, entry(changed))
                     }
                 }
+                "$POSTS/$post/announce" -> Reply(204, "")
+                "/rest/v1/search" -> Reply(200, """{"profiles":[{"personId":"$recipient",
+                    "personUsername":"sara","personDomain":"example.org","personName":"Sara"}]}""")
+                "/rest/v1/persons/$recipient/messages" -> { sent.incrementAndGet(); Reply(201, "") }
                 "$POSTS/$post/comments" -> {
+                    if (request.method == "POST") {
+                        sent.incrementAndGet()
+                        return@Transport Reply(201, comment.replace(person, recipient).replace("Che bella luce!", "Ciao!"))
+                    }
                     comments.incrementAndGet()
                     if (commentStatus == 404) changed = true
                     Reply(commentStatus, "[$comment]")
@@ -176,6 +186,38 @@ class BrowseTest {
         waitFor(hasContentDescription("Foto 2 di 2"))
         ui.onNodeWithText("Nikon Z 6").assertDoesNotExist()
         assertEquals(0, likes.get())
+    }
+
+    @Test fun commentShareAndBoost() {
+        ui.onNodeWithText("Un viaggio").performClick()
+        waitFor(hasText("Che bella luce!"))
+        ui.onNodeWithText("Scrivi un commento").performClick()
+        ui.onNode(hasSetTextAction()).performTextInput("Ciao!")
+        ui.onNodeWithText("Invia").performClick()
+        waitFor(hasText("Commento pubblicato"))
+        ui.onNodeWithText("Chiudi").performClick()
+        ui.onNodeWithText("Ciao!").assertExists()
+        ui.onNodeWithContentDescription("Azioni post").performClick()
+        ui.onNodeWithText("Condividi su OpenBook").performClick()
+        ui.onNode(hasSetTextAction()).performTextInput("sara")
+        ui.onNodeWithText("Cerca").performClick()
+        waitFor(hasText("@sara@example.org", substring = true))
+        ui.onNodeWithText("@sara@example.org", substring = true).performClick()
+        ui.onNode(hasSetTextAction()).performTextInput("Guarda questa foto")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        ui.waitForIdle()
+        snapshot("share")
+        ui.onNodeWithText("Invia").performClick()
+        waitFor(hasText("Messaggio salvato sull’istanza"))
+        ui.onNodeWithText("Chiudi").performClick()
+        assertEquals(2, sent.get())
+        ui.onNodeWithContentDescription("Azioni post").performClick()
+        ui.onNodeWithText("Rilancia post").performClick()
+        ui.onNode(hasText("Rilancia post") and hasClickAction()).performClick()
+        waitFor(hasText("Rilancio aggiornato"))
+        ui.onNodeWithText("Chiudi").performClick()
+        ui.onNodeWithContentDescription("Azioni post").performClick()
+        ui.onNodeWithText("Annulla rilancio").assertExists()
     }
 
     @Test fun likesAndPagerSelectionAreSharedAcrossNavigation() {

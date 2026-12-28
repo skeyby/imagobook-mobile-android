@@ -36,3 +36,9 @@ La baseline censisce 69 operazioni. L'inventario non implica che ogni operazione
 Il trasporto autenticato e OAuth imposta `Accept-Language` per ogni richiesta, multipart incluso. Il codice della lingua proviene dalle risorse attive (en, fi, it). Le risposte non richiedono `Content-Language` o `Vary`. Browser e media restano separati.
 
 Il dettaglio legge `postPublishedAt`, `postAttributes.postLocation` e `postAttachments[].mediaExif` senza estrarre GPS dai file. Una sola citazione pubblica o non in elenco con ID diverso può essere aperta tramite GET del post originale. La citazione non partecipa al filtro dei media.
+
+## Interazioni
+
+- `POST /posts/{postId}/comments` invia solo commentContent al primo livello. Il 201 conferma anche senza un commento leggibile. Le creazioni attendono l'ultima pagina e vengono deduplicate.
+- `PUT/DELETE /posts/{postId}/announce` usa postDirectAnnounced. Rilancio solo pubblico o non in elenco (201/204), ritiro anche dopo restrizioni (204). Dopo esito incerto occorre rileggere il dettaglio.
+- `GET /search?type=profile` dalla seconda lettera e `POST /persons/{personId}/messages` con un riferimento in messageShare e testo facoltativo di massimo 5000 caratteri. Il 201 conferma il salvataggio locale. Il server verifica email e accesso. Nessun reinvio automatico.

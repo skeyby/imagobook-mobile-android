@@ -60,6 +60,7 @@ fun Browse(state: Screen, model: ImagoModel) {
         if (compose != null) ComposePost(compose, model.composer)
         else holder.SaveableStateProvider(state.key) {
             ZoomHost { Home(state, model, ::back) }
+            model.panel?.let { panel -> key(panel) { ActionDialog(panel, model) } }
         }
     }
 }
@@ -113,7 +114,7 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
             (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) >= layout.totalItemsCount - 3
         }
     }
-    LaunchedEffect(nearEnd, state.loading, state.error, state.more, detail?.readable, posts.size, thread.size) {
+    LaunchedEffect(model.panel, nearEnd, state.loading, state.error, state.more, detail?.readable, posts.size, thread.size) {
         if (state.more && !state.loading && state.error == null &&
             (nearEnd || (detail?.readable == true && thread.isEmpty()))) model.load(false)
     }
@@ -156,8 +157,15 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
                 }
                 if (detail?.readable == true) {
                     item {
-                        Text(stringResource(R.string.comments), Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            style = MaterialTheme.typography.titleMedium)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.comments), Modifier.weight(1f).padding(vertical = 12.dp),
+                                style = MaterialTheme.typography.titleMedium)
+                            if (detail.post?.visibility != "direct" && !detail.discussion.unsupported) {
+                                TextButton(enabled = !state.loading && state.error == null, onClick = {
+                                    detail.post?.let { model.showPanel(CommentPanel(it)) }
+                                }) { Text(stringResource(R.string.comment_write)) }
+                            }
+                        }
                     }
                     items(thread, key = { it.key }) { row ->
                         val fullscreen = fullscreenRow == row.key

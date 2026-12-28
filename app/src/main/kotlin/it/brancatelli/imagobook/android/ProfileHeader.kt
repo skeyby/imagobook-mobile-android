@@ -1,6 +1,5 @@
 package it.brancatelli.imagobook.android
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
@@ -131,7 +129,6 @@ private fun AccountRow(label: String, enabled: Boolean = true, icon: @Composable
 fun ProfileHeader(profile: Profile?, tag: SocialLink.Tag?, target: FollowTarget?, model: ImagoModel) {
     val title = tag?.title ?: profile?.handle ?: return
     val follow = target?.let(model::followState)
-    val context = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
@@ -142,12 +139,9 @@ fun ProfileHeader(profile: Profile?, tag: SocialLink.Tag?, target: FollowTarget?
                 if (profile != null) Avatar(profile.author, 88.dp)
                 else Icon(painterResource(R.drawable.hashtag), null)
             }
-            CircleFrame(52.dp, Modifier.clickable(role = Role.Button) {
-                val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, title)
-                context.startActivity(Intent.createChooser(intent, null))
-            }) {
-                Icon(painterResource(R.drawable.share), stringResource(if (tag == null) R.string.share_profile else R.string.share_tag))
-            }
+            val item = if (tag != null) SharedItem("hashtag", tag.name, title, title)
+                else SharedItem("person", checkNotNull(profile).author.id, title, title)
+            ShareMenu(item, model, if (tag == null) R.string.share_profile else R.string.share_tag)
         }
         follow?.issue?.let {
             val reason = when (it) {

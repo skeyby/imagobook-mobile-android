@@ -58,8 +58,11 @@ internal fun PostInformation(post: Post, selected: Media?, model: ImagoModel) {
     val exif = selected?.takeUnless { it.video }?.exif
     val caption = listOfNotNull(date, post.info?.generator, post.info?.place).joinToString(" · ")
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (caption.isNotEmpty()) Text(caption, style = MaterialTheme.typography.bodySmall,
-            color = LocalContentColor.current.copy(alpha = .7f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(caption, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = .7f))
+            PostActions(post, model)
+        }
         if (exif != null) {
             val flash = exif.flash?.let {
                 val bits = it.toUIntOrNull()
