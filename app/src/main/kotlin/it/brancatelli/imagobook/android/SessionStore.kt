@@ -30,6 +30,7 @@ class SessionStore(context: Context, namespace: String = "openbook") {
     }
 
     private fun write(data: JSONObject) {
+        retryCleanup()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val bytes = cipher.iv + cipher.doFinal(data.toString().toByteArray())
@@ -52,6 +53,7 @@ class SessionStore(context: Context, namespace: String = "openbook") {
         .put("refresh", session.refresh).put("expires", session.expires))
 
     fun restore(): Pair<Session?, Login?> {
+        retryCleanup()
         if (!file.baseFile.exists()) return null to null
         val bytes = file.readFully()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -64,6 +66,19 @@ class SessionStore(context: Context, namespace: String = "openbook") {
         } else {
             null to Login(instance, client, data.required("state"), data.required("verifier"), data.getLong("started"))
         }
+    }
+
+    // A failed cleanup must never turn into a restored session on the next launch.
+    fun afterDeletion() {
+        val recorded = prefs.edit().putBoolean("pendingRemoval", true).commit()
+        clear()
+        // Check both synchronous writes, but always attempt to delete the credentials.
+        val removed = prefs.edit().remove("pendingRemoval").commit()
+        if (!recorded || !removed) throw Failure(Problem.STORAGE)
+    }
+
+    private fun retryCleanup() {
+        if (prefs.getBoolean("pendingRemoval", false)) afterDeletion()
     }
 
     fun clear() {

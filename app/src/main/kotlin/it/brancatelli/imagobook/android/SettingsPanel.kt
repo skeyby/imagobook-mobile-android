@@ -49,6 +49,12 @@ internal class SettingsPanel(private val host: String) : ActionPanel(R.string.se
             Text(stringResource(R.string.blocked))
         }
         TextButton(enabled = !busy, onClick = { model.showPanel(DisconnectPanel()) }) { Text(stringResource(R.string.logout)) }
+        if (model.deletionUncertain) Text(stringResource(R.string.delete_uncertain))
+        else if (!model.deletionUnavailable) {
+            TextButton(enabled = !busy, onClick = { model.showPanel(DeletionPanel(host)) }) {
+                Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error)
+            }
+        }
     }
 }
 

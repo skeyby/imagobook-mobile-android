@@ -168,4 +168,18 @@
     <string name="other">Muu</string>
     <string name="more_people">Lataa lisää tilejä</string>
     <string name="disconnect_prompt">Poistetaanko istunto tältä laitteelta? Tilisi pysyy aktiivisena.</string>
+    <string name="delete_account">Poista OpenBook-tili</string>
+    <string name="delete_warning">Profiilisi, julkaisusi ja mediasi poistetaan pysyvästi palvelimelta %1$s. Sinut kirjataan ulos kaikilta laitteilta. Muille palvelimille voi jäädä kopioita.</string>
+    <string name="request_code">Lähetä koodi sähköpostitse</string>
+    <string name="delete_code">Kahdeksannumeroinen koodi</string>
+    <string name="code_until">Käytä uusinta sähköpostiisi lähetettyä koodia. Aikaa jäljellä %1$d:%2$02d.</string>
+    <string name="code_invalid">Virheellinen tai vanhentunut koodi.</string>
+    <string name="code_expired">Koodia ei voi enää käyttää. Pyydä uusi koodi tai kirjaudu uudelleen.</string>
+    <string name="code_failed">Koodipyyntöä ei vahvistettu. Tarkista sähköpostisi ennen uutta yritystä.</string>
+    <string name="delete_confirm">Poistetaanko tili pysyvästi? Tätä ei voi perua.</string>
+    <string name="delete_final">Poista pysyvästi</string>
+    <string name="delete_conflict">Tiliä ei voi poistaa nykyisessä tilassa.</string>
+    <string name="last_admin">Tilin poistaminen edellyttää toista aktiivista ylläpitäjää.</string>
+    <string name="delete_uncertain">Poistoa ei vahvistettu. Tarkista tilisi palvelimen verkkosivustolla ennen muita toimia.</string>
+    <string name="delete_done">OpenBook-tili poistettu.</string>
 </resources>

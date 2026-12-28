@@ -168,4 +168,18 @@
     <string name="other">Other</string>
     <string name="more_people">Load more accounts</string>
     <string name="disconnect_prompt">Remove the session from this device? Your account will remain active.</string>
+    <string name="delete_account">Delete OpenBook account</string>
+    <string name="delete_warning">This permanently deletes your profile, posts and media from %1$s and signs you out on all devices. Other servers may keep copies.</string>
+    <string name="request_code">Email me a code</string>
+    <string name="delete_code">Eight-digit code</string>
+    <string name="code_until">Use the latest code from your email within %1$d:%2$02d.</string>
+    <string name="code_invalid">Invalid or expired code.</string>
+    <string name="code_expired">This code is no longer usable. Request a new code or sign in again.</string>
+    <string name="code_failed">Code request not confirmed. Check your email before trying again.</string>
+    <string name="delete_confirm">Permanently delete this account? This cannot be undone.</string>
+    <string name="delete_final">Delete permanently</string>
+    <string name="delete_conflict">This account cannot be deleted in its current state.</string>
+    <string name="last_admin">Another active administrator is required before you can delete this account.</string>
+    <string name="delete_uncertain">Deletion not confirmed. Check your account on the instance website before doing anything else.</string>
+    <string name="delete_done">OpenBook account deleted.</string>
 </resources>

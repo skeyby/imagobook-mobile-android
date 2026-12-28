@@ -41,7 +41,9 @@ On Android 13 and later, choose English, Finnish or Italian in the system app la
 - Preview a photo or video and add a caption, alternative text and an audience. The default is public. Approximate location is optional and off by default. Existing files can contain location metadata.
 - Imported HEIC/HEIF photos are converted to JPEG copies. Drafts are temporary. When discarding one you can go straight back to media selection. Confirmed publication returns you to Home. Keep the receipt open to monitor video processing or check your profile later. If delivery is uncertain, check for duplicates before submitting again.
 
-Comment creation and publishing multiple attachments remain future work.
+In Settings, **Delete OpenBook account** requests a code by email. An eight-digit code and final confirmation are required. Deletion applies across apps. Signing out only clears the local session. If the result is uncertain, check the account on the instance website.
+
+Publishing multiple attachments remains future work.
 
 See [product decisions](docs/KICKOFF.md), [architecture](docs/ARCHITECTURE.md), [API coverage](docs/API_COVERAGE.md) and [agent guidelines](AGENTS.md).
 

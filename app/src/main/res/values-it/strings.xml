@@ -168,4 +168,18 @@
     <string name="other">Altro</string>
     <string name="more_people">Carica altri account</string>
     <string name="disconnect_prompt">Rimuovere la sessione da questo dispositivo? L’account resterà attivo.</string>
+    <string name="delete_account">Elimina account OpenBook</string>
+    <string name="delete_warning">Il profilo, i post e i contenuti multimediali verranno eliminati definitivamente da %1$s. Uscirai da tutti i dispositivi. Altri server potrebbero conservare copie.</string>
+    <string name="request_code">Invia codice via email</string>
+    <string name="delete_code">Codice di otto cifre</string>
+    <string name="code_until">Usa l’ultimo codice ricevuto via email entro %1$d:%2$02d.</string>
+    <string name="code_invalid">Codice non valido o scaduto.</string>
+    <string name="code_expired">Il codice non è più utilizzabile. Richiedine uno nuovo o accedi di nuovo.</string>
+    <string name="code_failed">Richiesta del codice non confermata. Controlla l’email prima di riprovare.</string>
+    <string name="delete_confirm">Eliminare definitivamente questo account? L’operazione è irreversibile.</string>
+    <string name="delete_final">Elimina definitivamente</string>
+    <string name="delete_conflict">L’account non può essere eliminato nello stato attuale.</string>
+    <string name="last_admin">Per eliminare questo account serve un altro amministratore attivo.</string>
+    <string name="delete_uncertain">Eliminazione non confermata. Verifica l’account sul sito dell’istanza prima di procedere.</string>
+    <string name="delete_done">Account OpenBook eliminato.</string>
 </resources>

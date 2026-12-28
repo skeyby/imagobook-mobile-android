@@ -55,6 +55,7 @@ data class Screen(
     val relation: Restriction? = null,
     val detail: Detail? = null,
     val reader: Timeline = Timeline(),
+    val deleted: Boolean = false,
     val retryReset: Boolean = false
 ) {
     fun followTarget(account: Author?): FollowTarget? = when {
@@ -95,7 +96,7 @@ class ImagoModel(
         private set
     var homeLoading by mutableStateOf(false)
         private set
-    internal val composer = PostComposer(app, viewModelScope, worker, api, ::credentials,
+    internal val composer = PostComposer(app, viewModelScope, worker, api, { credentials() },
         { state.value.connected && state.value.key == 0 }, ::disconnect, { load(true) })
 
     fun reaction(post: Post) = reactions[post.id] ?: Reaction(post)
@@ -149,7 +150,29 @@ class ImagoModel(
         panel = next
     }
 
-    internal fun <T> perform(panel: ActionPanel, action: OpenBook.(Session) -> T, done: (T) -> Unit) {
+    internal var deletionUnavailable by mutableStateOf(false)
+    internal var deletionUncertain by mutableStateOf(false)
+
+    internal fun confirmDeletion(panel: DeletionPanel, challenge: DeletionChallenge, code: String) {
+        if (deletionUnavailable || deletionUncertain || challenge.remaining() <= 0) {
+            panel.failed(CodeExpired(), this)
+            return
+        }
+        perform(panel, { auth ->
+            challenge.confirm(this, auth, code, System.currentTimeMillis())
+            session = null
+            login = null
+            runCatching { store.afterDeletion() }.isSuccess
+        }, bound = true) { cleaned ->
+            val instance = state.value.instance
+            resetBrowsing()
+            state.value = Screen(false, instance, deleted = true, error = if (cleaned) null else Problem.STORAGE)
+            coil3.SingletonImageLoader.get(getApplication<Application>()).memoryCache?.clear()
+        }
+    }
+
+    internal fun <T> perform(panel: ActionPanel, action: OpenBook.(Session) -> T,
+                             bound: Boolean = false, renewEarly: Boolean = false, done: (T) -> Unit) {
         if (this.panel !== panel || panel.busy || !state.value.connected) return
         panel.busy = true
         panel.error = null
@@ -157,7 +180,7 @@ class ImagoModel(
         panelJob = viewModelScope.launch {
             try {
                 val result = withContext(worker) {
-                    val auth = credentials()
+                    val auth = if (bound) session ?: throw CodeExpired() else credentials(renewEarly)
                     ensureActive()
                     api.action(auth)
                 }
@@ -201,6 +224,8 @@ class ImagoModel(
         uncertainBoosts.clear()
         restrictions.clear()
         blocksUnavailable = false
+        deletionUnavailable = false
+        deletionUncertain = false
         blockVersion++
         composer.reset()
         history.clear()
@@ -356,7 +381,7 @@ class ImagoModel(
 
     fun connect(address: String) {
         if (state.value.loading || state.value.connected) return
-        state.update { it.copy(instance = address) }
+        state.update { it.copy(instance = address, deleted = false) }
         runWork {
             val instance = origin(address)
             val client = store.client(instance.toString()) ?: api.register(instance).also {
@@ -386,10 +411,11 @@ class ImagoModel(
         }
     }
 
-    private fun credentials(): Session {
+    private fun credentials(renewEarly: Boolean = false): Session {
         val current = session ?: throw Failure(Problem.SESSION)
         val now = System.currentTimeMillis()
-        if (current.expires > now + 60_000 || (current.refresh == null && current.expires > now)) return current
+        val margin = 60_000L + if (renewEarly) DeletionChallenge.LIFETIME else 0L
+        if (current.expires > now + margin || (current.refresh == null && current.expires > now)) return current
         return api.refresh(current).also(::persist)
     }
 

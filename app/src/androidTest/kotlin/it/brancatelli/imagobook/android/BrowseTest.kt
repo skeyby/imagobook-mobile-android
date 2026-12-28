@@ -50,6 +50,8 @@ class BrowseTest {
     @Volatile private var feedFailure = false
     @Volatile private var moderation = false
     @Volatile private var blocked = false
+    private val deletionCalls = AtomicInteger()
+    @Volatile private var deletionStatus = 204
     private val sent = AtomicInteger()
     private val recipient = "01900000-0000-7000-8000-000000000022"
     private val likes = AtomicInteger()
@@ -84,6 +86,8 @@ class BrowseTest {
         store.save(Session(origin("https://example.org"), "public", "dummy", null, Long.MAX_VALUE))
         val api = OpenBook(Transport { request ->
             when (request.url.encodedPath) {
+                "/rest/v1/me/delete/code" -> Reply(204, "")
+                "/rest/v1/me/delete" -> { deletionCalls.incrementAndGet(); Reply(deletionStatus, "") }
                 "/rest/v1/instance" -> Reply(200, """{"instanceName":"Imago Social",
                     "instanceDescription":"Fotografia e viaggi","instanceRulesUrl":"https://example.org/rules",
                     "instanceContactEmail":"info@example.org","instancePrivacyPolicyUrl":"https://example.org/privacy"}""")
@@ -146,6 +150,7 @@ class BrowseTest {
         ui.setContent {
             val state = model.screen.collectAsState().value
             if (state.connected) MaterialTheme { Browse(state, model) }
+            else if (state.deleted) MaterialTheme { LoginScreen(state, {}, {}) }
         }
         waitFor(hasText("Un viaggio"))
     }
@@ -202,6 +207,46 @@ class BrowseTest {
         waitFor(hasContentDescription("Foto 2 di 2"))
         ui.onNodeWithText("Nikon Z 6").assertDoesNotExist()
         assertEquals(0, likes.get())
+    }
+
+    private fun openDeletion() {
+        ui.onNodeWithContentDescription("Account").performClick()
+        ui.onNodeWithText("Impostazioni").performClick()
+        waitFor(hasText("Imago Social"))
+        ui.waitForIdle()
+        snapshot("settings-account")
+        ui.onNodeWithText("Elimina account OpenBook").performScrollTo().performClick()
+        ui.onNodeWithText("Invia codice via email").performClick()
+        waitFor(hasSetTextAction())
+        ui.waitForIdle()
+        snapshot("code")
+        ui.onNode(hasSetTextAction()).performTextInput("00123456")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        ui.onNode(hasText("Elimina account OpenBook") and hasClickAction()).performClick()
+        waitFor(hasText("Elimina definitivamente"))
+        assertEquals(0, deletionCalls.get())
+    }
+
+    @Test fun deletionOnlyAfterFinalConfirmationClearsSession() {
+        openDeletion()
+        ui.onNodeWithText("Annulla").performClick()
+        assertEquals(0, deletionCalls.get())
+        assertNotNull(store.restore().first)
+        ui.onNode(hasText("Elimina account OpenBook") and hasClickAction()).performClick()
+        ui.onNodeWithText("Elimina definitivamente").performClick()
+        waitFor(hasText("Account OpenBook eliminato."))
+        assertEquals(1, deletionCalls.get())
+        assertNull(store.restore().first)
+    }
+
+    @Test fun unconfirmedDeletionDoesNotSignOutOrResubmit() {
+        deletionStatus = 503
+        openDeletion()
+        ui.onNodeWithText("Elimina definitivamente").performClick()
+        waitFor(hasText("Eliminazione non confermata", substring = true))
+        ui.onNodeWithText("Invia codice via email").assertDoesNotExist()
+        assertEquals(1, deletionCalls.get())
+        assertNotNull(store.restore().first)
     }
 
     @Test fun reportBlockAndUnblockInSettings() {

@@ -1,12 +1,12 @@
 # Checklist di allineamento Android a ImagoBook iOS
 
-Confronto dei checkout locali. Partenza Android `f0c2a56` del 22 dicembre 2026 alle 21:00:11, ora di Helsinki. Arrivo iOS `7c6033e` del 28 dicembre alle 00:55:39. I 17 commit successivi sono raggruppati per comportamento finale. Una casella spuntata indica una verifica fatta in questa analisi, non un rilascio.
+Confronto dei checkout locali. Partenza Android `f0c2a56` del 22 dicembre 2026 alle 21:00:11, ora di Helsinki. Arrivo iOS `7c6033e` del 28 dicembre alle 00:55:39. I 17 commit successivi sono raggruppati per comportamento finale. Le caselle indicano le attività svolte nel client. Le prove su dispositivi fisici e le attività rinviate restano separate.
 
 ## 0. Punto di partenza
 
-- [x] Confrontare [baseline Android](api-baseline.json) e OpenAPI. La baseline corrisponde a OpenBook `a245ebeb` (61 operazioni). La specifica locale coincide con la baseline iOS (69 operazioni, SHA-256 `715b01cdf87c5ebfda334f8b76a9dd56a45e0d56bfd6a1ab5a1940bb06efb38a`). Restano entrambe `0.1.0-draft`. Nessuna operazione rimossa.
+- [x] Confrontare [baseline Android](api-baseline.json) e OpenAPI. La baseline di partenza corrisponde a OpenBook `a245ebeb` (61 operazioni). La specifica locale coincide con la baseline iOS (69 operazioni, SHA-256 `715b01cdf87c5ebfda334f8b76a9dd56a45e0d56bfd6a1ab5a1940bb06efb38a`). Restano entrambe `0.1.0-draft`. Nessuna operazione rimossa.
 - [x] Verificare che dominio senza schema, rifiuto di schemi incompleti e porte errate e recupero da `invalid_client` esistano già. Android ha anche lettura dei thread, caroselli dei commenti, condivisione esterna di profili e hashtag e aggiornamento della schermata corrente tramite trascinamento.
-- [x] Distinguere il codice locale dal commit. Il supporto JPEG Ultra HDR e AVIF PQ/HLG con i test è ancora nel working tree Android. L'HDR iniziale iOS (`14481db`) precede il confronto.
+- [x] Distinguere il codice locale dal commit. Il supporto JPEG Ultra HDR e AVIF PQ/HLG con i test era nel working tree Android e ora è incluso in `5d7163e`. L'HDR iniziale iOS (`14481db`) precede il confronto.
 - [x] Consolidare HDR. 36 test unitari e 10 su Android 17, inclusi HTTP 429 e fullscreen dopo ripetizione su emulatore isolato. Build debug e lint senza errori.
 - [ ] Verificare la luminosità HDR su hardware compatibile.
 
@@ -42,7 +42,9 @@ Riferimenti iOS `68a1a36`, `ff6bbb8`, `d3b45ac`, `4179a3b`, `49b9586`.
 - [x] Mostrare un solo livello di `postQuotedPost` pubblico o non in elenco con consenso indipendente. Ignorare riferimenti malformati e autocitazioni. Aprire l'originale su richiesta. I media citati non rendono fotografico il post esterno.
 - [x] Verificare Markdown per blocchi, liste, citazioni, codice e testo simile a HTML. Nell'anteprima solo hashtag e menzioni sono azioni autonome. Nessun download implicito.
 
-Verificati 42 test unitari e 25 casi su emulatore tra esecuzioni, inclusi zoom, selezione, HDR, avvisi e EXIF. Il limite di 64 MiB è testato con una sorgente simulata. Resta la prova su un telefono economico e rete lenta.
+Verificati 42 test unitari e 25 casi su emulatore tra esecuzioni, inclusi zoom, selezione, HDR, avvisi e EXIF. Il limite di 64 MiB è testato con una sorgente simulata.
+
+- [ ] Misurare memoria e tempi su un telefono economico e rete lenta.
 
 ## 4. Interazioni da tenere separate dalla creazione dei post
 
@@ -67,7 +69,9 @@ Verificati 50 test unitari, 17 test su emulatore, controllo REST, build e lint. 
 
 ## 6. Cancellazione account
 
-- [ ] **Cancellazione account (2)** — `POST /me/delete/code` e `POST /me/delete`. Flusso isolato, conferma finale, otto cifre ASCII, massimo dieci minuti, stesso token. Invalidare su cambio sessione o rinnovo. Solo 204 finale conferma la cancellazione. Test simulati per scadenza, esito incerto e pulizia locale, senza cancellazioni reali.
+- [x] **Cancellazione account (2)** — `POST /me/delete/code` e `POST /me/delete`. Flusso isolato, conferma finale, otto cifre ASCII, massimo dieci minuti, stesso token. Invalidare su cambio sessione o rinnovo. Solo 204 finale conferma la cancellazione. Test simulati per scadenza, esito incerto e pulizia locale, senza cancellazioni reali.
+
+Verificati codice ASCII, scadenza, rotazione, stato incerto, annullamento della conferma e rimozione della sessione con trasporto simulato. Nessuna cancellazione reale.
 
 ## 7. Pubblicazione dei post, rinviata
 
@@ -82,3 +86,11 @@ Riferimenti iOS `60c6622`, `478d3f6`, `d3b45ac`, `5caaa49`, `5569d2f`.
 Per ogni blocco aggiornare [architettura](ARCHITECTURE.md) e test pertinenti. Usare trasporto simulato, esempi ufficiali, `python3 Scripts/check_api.py`, `./gradlew testDebugUnitTest assembleDebug lintDebug` e test strumentali su emulatore. Verificare TalkBack, temi, rotazione e ritorno alla schermata precedente. Tenere distinta la verifica fisica HDR.
 
 I commit `b69dfed`, `71fc034`, `b27f749`, `ae285bb` e `7c6033e` riguardano build, privacy Apple e guide. Riprendere le spiegazioni su EXIF e posizione nella documentazione Android. Valutare screenshot e scheda Google Play in fase di distribuzione. Nessun porting di configurazioni Apple. Fuori dalla parità iOS attuale restano inbox, notifiche, ricerca generale, creazione di citazioni e risposte annidate in scrittura.
+
+### Esito della verifica conclusiva
+
+- [x] Controllo OpenAPI, collegamenti relativi e spaziatura.
+- [x] 244 risorse testuali per lingua con parametri corrispondenti.
+- [x] Build debug, lint (0 errori, 10 avvisi) e 55 test unitari.
+- [x] 63 test strumentali su emulatore Android 17, inclusa CameraX con fotocamera sintetica, nessun test saltato. Le operazioni di rete sono simulate.
+- [ ] Collaudo su istanza di prova e dispositivo fisico. Nessuna operazione distruttiva su account reali fa parte dei test automatici.

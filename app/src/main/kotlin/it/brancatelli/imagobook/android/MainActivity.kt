@@ -178,6 +178,7 @@ internal fun LoginScreen(state: Screen, connect: (String) -> Unit, cancel: () ->
                     else Icon(painterResource(R.drawable.arrow), null)
                 }
             }
+            if (state.deleted) Text(stringResource(R.string.delete_done))
             error?.let { Text(it.message(), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

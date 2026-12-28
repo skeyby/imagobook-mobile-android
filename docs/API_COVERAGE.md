@@ -48,3 +48,7 @@ Il dettaglio legge `postPublishedAt`, `postAttributes.postLocation` e `postAttac
 - `GET /instance` aggiunge nome, descrizione, icona, contatti e link HTTPS a privacy e regole.
 - `GET /me/blocks` segue Link verificati con after uguale all'ultimo ID. Il primo 404, 405 o 501 disabilita i blocchi nella sessione. `GET/PUT/DELETE /persons/{personId}/block` richiede 200 e due booleani coerenti, senza corpo in scrittura.
 - `POST /posts/{postId}/reports` e `POST /posts/{postId}/comments/{commentId}/reports` inviano reason e dettagli facoltativi fino a 1000 caratteri. Solo 204 conferma. Esclusi contenuti propri, diretti e oscurati.
+
+## Cancellazione account
+
+`POST /me/delete/code` senza corpo richiede un codice via email (204). La conferma usa lo stesso Bearer e `POST /me/delete` con il solo campo `confirmationCode`, stringa di otto cifre ASCII. Solo 204 conferma. Un 401 chiude la sessione. 403, 409, 422 e 429 distinguono rifiuto, conflitto, codice errato o ultimo amministratore, e limite di frequenza. 404, 405 e 501 disabilitano la funzione per la sessione. In caso di esito incerto verificare sul sito, senza reinviare.
