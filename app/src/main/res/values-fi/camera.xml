@@ -1,0 +1,13 @@
+<resources>
+    <string name="camera_title">Kamera</string>
+    <string name="camera_mode_error">Tila ei ole käytettävissä tällä kameralla.</string>
+    <string name="microphone_denied">Salli mikrofonin käyttö asetuksissa, jotta voit tallentaa videoita.</string>
+    <string name="capture_failed">Kuvaus epäonnistui. Yritä uudelleen.</string>
+    <string name="camera_denied">Kameran käyttö estetty. Salli käyttö asetuksissa tai valitse kirjastosta.</string>
+    <string name="camera_unavailable">Kamera ei ole käytettävissä. Voit valita tiedoston kuvakirjastosta.</string>
+    <string name="open_settings">Avaa asetukset</string>
+    <string name="zoom_out">Loitonna</string>
+    <string name="zoom_in">Lähennä</string>
+    <string name="zoom_reset">Palauta zoomaus</string>
+    <string name="stop_recording">Lopeta tallennus</string>
+</resources>

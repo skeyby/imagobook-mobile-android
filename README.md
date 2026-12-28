@@ -20,6 +20,8 @@ Connected tests need a dedicated running emulator. They use simulated API respon
 
 To include the CameraX capture tests, use an isolated emulator with an emulated back camera and host audio disabled (`-camera-back emulated -no-audio`). These tests grant camera and microphone access on that emulator and capture temporary media. Run `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.syntheticCamera=true` with that emulator selected.
 
+On Android 13 and later, choose English, Finnish or Italian in the system app language settings. Earlier versions use the device language. English is the fallback. Italian UI tests use the test runner on Android 13+ or require an Italian emulator on older versions. Pass `-Pandroid.testInstrumentationRunnerArguments.screens=true` on a dedicated test emulator to save sample screens to Pictures/ImagoTests.
+
 ## Current scope
 
 - Browser sign-in with PKCE, encrypted session restoration, token renewal and local sign-out.

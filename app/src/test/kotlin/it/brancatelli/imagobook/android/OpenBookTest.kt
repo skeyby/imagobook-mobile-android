@@ -43,6 +43,19 @@ class OpenBookTest {
         assertEquals("future", author(person.put("personStatus", "future")).status)
     }
 
+    @Test fun languageFollowsEachRequest() {
+        var language = "fi"
+        val seen = mutableListOf<String?>()
+        val api = OpenBook(Transport {
+            seen.add(it.header("Accept-Language"))
+            Reply(200, if (it.url.encodedPath == POSTS) "[]" else fixture("post-created"))
+        }.localized { language })
+        api.page(session, null)
+        language = "it"
+        api.post(session, after)
+        assertEquals(listOf("fi", "it"), seen)
+    }
+
     @Test fun onlyHttpsOrigins() {
         assertEquals(base, origin(" social.example.org "))
         for (bad in listOf("http://x.test", "https://x.test/profile", "https://user@x.test",

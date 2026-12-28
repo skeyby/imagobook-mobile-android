@@ -4,7 +4,7 @@
 
 - Build ImagoBook for Android, a native photo and video client for OpenBook. Use the iOS app as the reference for product behavior, branding and test scenarios. See [kickoff](docs/KICKOFF.md) for scope and proposals and [README](README.md) for actual progress. The rules below apply as each feature is introduced.
 - **The entire sibling `../imagobook-mobile-ios/` checkout is strictly read-only for this project.** Never edit, format, generate files, build, test, update Git metadata or run tools that might write there. Read files directly. Keep all Android work here, with no build dependency on iOS. Never change sibling projects to accommodate Android.
-- Keep user-facing copy in Italian, in Android string resources. Keep this file and the README in English. Product discussion and kickoff notes may be in Italian.
+- Keep user-facing copy in Android resources in English (fallback), Italian and Finnish. Match the iOS translations where applicable. Keep this file and the README in English. Product discussion and kickoff notes may be in Italian.
 - Prefer Kotlin, Jetpack Compose and AndroidX. Keep API models, pagination and session logic independent of UI and platform services. Test with simulated transport and official JSON examples in `app/src/test/resources/fixtures/`. Use instrumented tests for Android integration. Add dependencies only for concrete needs.
 - Choose an Android application ID, OAuth redirect URI and private credential namespace deliberately. Never import Apple signing settings, identifiers, secrets or client registrations. Use the project's Gradle wrapper once available.
 

@@ -84,6 +84,10 @@ object OAuth {
 class Reply(val status: Int, val body: String, val link: String = "", val location: String? = null)
 fun interface Transport { fun send(request: Request): Reply }
 
+internal fun Transport.localized(language: () -> String) = Transport { request ->
+    send(request.newBuilder().header("Accept-Language", language()).build())
+}
+
 class ApiTransport : Transport {
     private val http = OkHttpClient.Builder()
         .followRedirects(false).followSslRedirects(false)

@@ -32,3 +32,5 @@ La revisione OpenBook `13d74892` aggiunge `postGenerator` facoltativo a `NewPost
 ## Compatibilità con il contratto di dicembre
 
 La baseline censisce 69 operazioni. L'inventario non implica che ogni operazione abbia una schermata. Nei riferimenti compatti `personStatus=deleted` rimuove identità e navigazione, mentre valori assenti, inattivi o nuovi restano distinti. `commentHidden` conserva la posizione e le risposte senza esporre l'autore o i media. `postCW` è sufficiente anche senza `postCWText`. `mediaUrl` può servire AVIF a piena risoluzione e il formato può differire dall'upload.
+
+Il trasporto autenticato e OAuth imposta `Accept-Language` per ogni richiesta, multipart incluso. Il codice della lingua proviene dalle risorse attive (en, fi, it). Le risposte non richiedono `Content-Language` o `Vary`. Browser e media restano separati.

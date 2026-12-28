@@ -27,7 +27,9 @@ Verificati contratto, 38 test unitari, 19 test su emulatore, build debug e lint.
 
 Riferimenti iOS `6122b54`, `ecb05b8`, `4179a3b`, `24bfa25`.
 
-- [ ] Inglese predefinito, italiano e finlandese. Inviare `Accept-Language` coerente con la lingua dell'app su REST, registrazione, token e multipart. Lasciare browser e media al sistema. Tollerare risposte senza intestazioni linguistiche.
+- [x] Inglese predefinito, italiano e finlandese. Inviare `Accept-Language` coerente con la lingua dell'app su REST, registrazione, token e multipart. Lasciare browser e media al sistema. Tollerare risposte senza intestazioni linguistiche.
+
+Verificate tre lingue e fallback, 39 test unitari, 13 su emulatore, build e lint. Il selettore per app richiede Android 13.
 
 ## 3. Foto e dettaglio
 

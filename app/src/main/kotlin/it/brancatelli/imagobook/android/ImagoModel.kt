@@ -68,7 +68,7 @@ class ImagoModel(
     private val store: SessionStore,
     private val api: OpenBook
 ) : AndroidViewModel(app) {
-    constructor(app: Application) : this(app, SessionStore(app), OpenBook(ApiTransport()))
+    constructor(app: Application) : this(app, SessionStore(app), OpenBook(ApiTransport().localized { app.getString(R.string.app_language) }))
 
     private val state = MutableStateFlow(Screen())
     val screen = state.asStateFlow()
