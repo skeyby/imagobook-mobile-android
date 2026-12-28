@@ -53,7 +53,7 @@ private fun Modifier.mediaGestures(like: MediaLike?, single: (() -> Unit)? = nul
 }
 
 @Composable
-internal fun Photo(media: Media, aspect: MutableFloatState, like: MediaLike?,
+internal fun Photo(media: Media, aspect: MutableFloatState, like: MediaLike?, selected: Boolean,
                    usePreview: Boolean = false, play: (() -> Unit)? = null) {
     // Only a revealed photo may fall back to the original. Never pass a video stream to Coil.
     val original = if (media.video) null else mediaUrl(media.url)
@@ -68,12 +68,16 @@ internal fun Photo(media: Media, aspect: MutableFloatState, like: MediaLike?,
             (url == null || failed) && media.video -> Text(stringResource(R.string.video), color = Color.White)
             failed || url == null -> MediaError { attempt++ }
             else -> key(attempt, url) {
+                var hdr by remember { mutableStateOf(false) }
+                val imageModifier = Modifier.matchParentSize()
+                val frame = if (selected && hdr) imageModifier.trackHdrPhoto() else imageModifier
                 AsyncImage(url, if (media.video) null else media.alt ?: stringResource(R.string.photo),
-                    if (loaded && !media.video) Modifier.matchParentSize().mediaGestures(like)
-                    else Modifier.matchParentSize(), contentScale = ContentScale.Fit,
+                    if (loaded && !media.video) frame.mediaGestures(like) else frame,
+                    contentScale = ContentScale.Fit,
                     onSuccess = { result ->
                         loaded = true
                         val image = result.result.image
+                        hdr = image.isHdrPhoto()
                         if ((!media.video || media.width == null || media.height == null) &&
                             image.width > 0 && image.height > 0) aspect.floatValue = image.width.toFloat() / image.height
                     }, onError = {

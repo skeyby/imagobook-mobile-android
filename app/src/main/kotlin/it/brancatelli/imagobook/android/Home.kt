@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutBounds
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.layout.onSizeChanged
@@ -53,7 +54,8 @@ fun Browse(state: Screen, model: ImagoModel) {
     }
     BackHandler(enabled = state.key != 0, onBack = ::back)
     val ink = if (isSystemInDarkTheme()) Color.White else Color(0xff171717)
-    CompositionLocalProvider(LocalContentColor provides ink, LocalUriHandler provides rememberReadingLinks()) {
+    CompositionLocalProvider(LocalContentColor provides ink, LocalUriHandler provides rememberReadingLinks(),
+        LocalHdrPhotos provides rememberHdrPhotos()) {
         val compose = model.composer.state
         if (compose != null) ComposePost(compose, model.composer)
         else holder.SaveableStateProvider(state.key) {
@@ -122,7 +124,9 @@ fun Home(state: Screen, model: ImagoModel, back: () -> Unit) {
         if (!home) NavigationBar(state, back, accountMenu)
         PullToRefreshBox(isRefreshing = state.loading && state.retryReset,
             onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize().nestedScroll(scroll), state = list,
+            val viewport = LocalHdrPhotos.current?.viewport
+            val listModifier = Modifier.fillMaxSize().nestedScroll(scroll)
+            LazyColumn(if (viewport == null) listModifier else listModifier.layoutBounds(viewport), state = list,
                 contentPadding = PaddingValues(top = if (home) 72.dp else 0.dp, bottom = if (home) 100.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(gap)) {
                 val tag = state.social as? SocialLink.Tag

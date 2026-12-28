@@ -60,6 +60,7 @@ internal fun MediaCarousel(
             val media = items[index]
             val aspect = aspects[index]
             key(media) {
+                val selected = active && !fullscreen && index == pager.currentPage
                 if (media.video && index == pager.settledPage) {
                     val id = VideoId(row, media.id)
                     DisposableEffect(id, top, height) {
@@ -72,11 +73,11 @@ internal fun MediaCarousel(
                             controls = shown
                             if (shown) requested = false
                         }
-                    } else Photo(media, aspect, like) {
+                    } else Photo(media, aspect, like, selected) {
                         requested = true
                         videos.select(id)
                     }
-                } else Photo(media, aspect, like, usePreviews)
+                } else Photo(media, aspect, like, selected, usePreviews)
             }
         }
         if (!controls) overlay()

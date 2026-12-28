@@ -137,7 +137,8 @@ class FullscreenTest {
         ui.onNode(isDialog()).assertExists()
         ui.waitUntil(5000) { ui.runOnUiThread { !ui.activity.hasWindowFocus() } }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        ui.onNode(isDialog()).assertDoesNotExist()
+        // Back dispatch can finish before the dialog window is removed.
+        ui.waitUntil(5000) { ui.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun leavingTheAppPausesFullscreenAndReturnsMuted() {
