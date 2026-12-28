@@ -108,4 +108,11 @@
     <string name="follow_refused">Palvelin ei salli muutosta.</string>
     <string name="hidden_comment">Piilotettu kommentti</string>
     <string name="deleted_author">Poistettu tili</string>
+    <string name="quote">Lainattu julkaisu</string>
+    <string name="flash_yes">Salama käytössä</string>
+    <string name="flash_no">Ei salamaa</string>
+    <string name="flash_value">Salama %1$s</string>
+    <string name="equivalent">Kinovastaavuus %1$s</string>
+    <string name="close_view">Sulje</string>
+    <string name="zoom_photo">Suurenna kuvaa</string>
 </resources>

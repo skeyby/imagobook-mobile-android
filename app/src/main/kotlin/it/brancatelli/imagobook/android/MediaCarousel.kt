@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 internal fun MediaCarousel(
     items: List<Media>, pager: PagerState, row: String, videos: FeedVideos,
     active: Boolean, fullscreen: Boolean, onFullscreen: (Boolean) -> Unit, modifier: Modifier,
-    usePreviews: Boolean = false, firstAspect: MutableFloatState? = null, like: MediaLike? = null, cover: (() -> Unit)? = null,
+    open: ((String) -> Unit)? = null, firstAspect: MutableFloatState? = null, like: MediaLike? = null, cover: (() -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit
 ) {
     if (fullscreen) {
@@ -77,7 +77,7 @@ internal fun MediaCarousel(
                         requested = true
                         videos.select(id)
                     }
-                } else Photo(media, aspect, like, selected, usePreviews)
+                } else Photo(media, aspect, like, selected, open = open)
             }
         }
         if (!controls) overlay()

@@ -124,6 +124,6 @@ class PublicationTest {
         val json = JSONObject(fixture("post-created"))
         val post = decodePost(json)
         json.put("postGenerator", JSONObject().put("name", "Example").put("platform", "Android"))
-        assertEquals(post, decodePost(json))
+        assertEquals(post.copy(info = post.info!!.copy(generator = "Example · Android")), decodePost(json))
     }
 }

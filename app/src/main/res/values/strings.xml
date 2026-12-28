@@ -108,4 +108,11 @@
     <string name="follow_refused">This instance does not allow this change.</string>
     <string name="hidden_comment">Hidden comment</string>
     <string name="deleted_author">Deleted account</string>
+    <string name="quote">Quoted post</string>
+    <string name="flash_yes">Flash fired</string>
+    <string name="flash_no">No flash</string>
+    <string name="flash_value">Flash %1$s</string>
+    <string name="equivalent">%1$s equivalent</string>
+    <string name="close_view">Close</string>
+    <string name="zoom_photo">Magnify photo</string>
 </resources>

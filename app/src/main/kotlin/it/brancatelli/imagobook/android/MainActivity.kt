@@ -6,6 +6,10 @@ import androidx.core.net.toUri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import coil3.ImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.size.Size
+import coil3.request.maxBitmapSize
+import kotlinx.coroutines.Dispatchers
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import androidx.activity.compose.setContent
@@ -47,6 +51,9 @@ class ImagoApplication : android.app.Application(), SingletonImageLoader.Factory
     }
 
     override fun newImageLoader(context: android.content.Context) = ImageLoader.Builder(context)
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { photoClient() })) }
+        .decoderCoroutineContext(Dispatchers.IO.limitedParallelism(2))
+        .maxBitmapSize(Size(4096, 4096))
         .diskCachePolicy(CachePolicy.DISABLED)
         .build()
 }

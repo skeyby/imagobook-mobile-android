@@ -108,4 +108,11 @@
     <string name="follow_refused">L’istanza non consente questa modifica.</string>
     <string name="hidden_comment">Commento oscurato</string>
     <string name="deleted_author">Account eliminato</string>
+    <string name="quote">Post citato</string>
+    <string name="flash_yes">Flash attivato</string>
+    <string name="flash_no">Senza flash</string>
+    <string name="flash_value">Flash %1$s</string>
+    <string name="equivalent">Equivalente %1$s</string>
+    <string name="close_view">Chiudi</string>
+    <string name="zoom_photo">Ingrandisci foto</string>
 </resources>

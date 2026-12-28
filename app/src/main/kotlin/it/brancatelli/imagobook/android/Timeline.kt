@@ -87,7 +87,7 @@ fun author(person: JSONObject, full: Boolean = false): Author {
 }
 
 data class Media(val id: String, val url: String, val preview: String?, val mime: String,
-                 val width: Int?, val height: Int?, val alt: String?) {
+                 val width: Int?, val height: Int?, val alt: String?, val exif: Exif? = null) {
     val video get() = mime.startsWith("video/", ignoreCase = true)
     val visual get() = video || mime.startsWith("image/", ignoreCase = true)
     val aspect get() = if (width != null && height != null) (width.toFloat() / height).coerceIn(.25f, 5f) else 1f
@@ -99,9 +99,12 @@ data class Media(val id: String, val url: String, val preview: String?, val mime
 
 data class Post(val id: String, val author: Author, val content: String, val gated: Boolean,
                 val warning: String?, val attachments: List<Media>, val liked: Boolean, val sharedBy: Author?,
-                val likesCount: Int? = null, val uri: String? = null) {
+                val likesCount: Int? = null, val uri: String? = null,
+                val info: PostInfo? = null, val quote: Post? = null, val visibility: String? = null,
+                val directBoost: Boolean? = null) {
     fun sameContent(other: Post) = id == other.id && gated == other.gated && warning == other.warning &&
-        content == other.content && uri == other.uri && attachments == other.attachments
+        content == other.content && uri == other.uri && attachments == other.attachments &&
+        info == other.info && quote == other.quote
 
     val visuals = attachments.filter { it.visual }
 }
@@ -118,16 +121,23 @@ fun attachments(items: JSONArray?): List<Media> {
         val m = items.getJSONObject(it)
         Media(m.id("mediaId"), m.required("mediaUrl"), m.text("mediaPreviewUrl"), m.required("mediaMimeType"),
             m.optInt("mediaWidth").takeIf { w -> w > 0 }, m.optInt("mediaHeight").takeIf { h -> h > 0 },
-            m.text("mediaAltText"))
+            m.text("mediaAltText"), m.optJSONObject("mediaExif")?.exif())
     }
 }
 
-fun decodePost(post: JSONObject) = Post(
+fun decodePost(post: JSONObject): Post = decodePost(post, true)
+
+private fun decodePost(post: JSONObject, allowQuote: Boolean): Post = Post(
     post.id("postId"), author(post.getJSONObject("postAuthor")), post.getString("postContent"),
     post.getBoolean("postCW"), post.text("postCWText"), attachments(post.optJSONArray("postAttachments")),
     post.getJSONObject("postMyInteractions").getBoolean("postLiked"),
     post.optJSONObject("postAnnounce")?.let { author(it.getJSONObject("announceAuthor")) },
-    post.optJSONObject("postCounters")?.optInt("postLikesCount", -1)?.takeIf { it >= 0 }, post.text("postUri")
+    post.optJSONObject("postCounters")?.optInt("postLikesCount", -1)?.takeIf { it >= 0 }, post.text("postUri"),
+    post.postInfo(), if (!allowQuote) null else post.optJSONObject("postQuotedPost")?.let { quote ->
+        runCatching { decodePost(quote, false) }.getOrNull()?.takeIf {
+            it.id != post.id("postId") && it.visibility in listOf("public", "unlisted")
+        }
+    }, post.text("postVisibility"), post.getJSONObject("postMyInteractions").opt("postDirectAnnounced") as? Boolean
 )
 
 // One reader per feed. Advance through invisible pages, retaining the failed cursor for explicit retry.

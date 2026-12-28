@@ -35,12 +35,14 @@ Verificate tre lingue e fallback, 39 test unitari, 13 su emulatore, build e lint
 
 Riferimenti iOS `68a1a36`, `ff6bbb8`, `d3b45ac`, `4179a3b`, `49b9586`.
 
-- [ ] Allineare il feed a iOS. Android usa prima `mediaPreviewUrl`, poi `mediaUrl` in dettaglio. iOS usa subito `mediaUrl` per le foto visibili. Il server può servire AVIF HDR anche a piena risoluzione. Mantenere separati poster video e copertine protette.
-- [ ] Limitare download, memoria e decodifiche concorrenti. Su iOS il riferimento è 64 MiB su disco e ridimensionamento oltre 64 megapixel. Misurare il comportamento di Coil su Android economico, con originale troppo grande, preview distinta, rete lenta e rotazione. Evitare cicli di ripiego.
-- [ ] Zoom temporaneo 1–6× e spostamento a due dita sulla stessa foto, rientro al rilascio, movimento ridotto e alternativa accessibile. Tocco singolo nel feed per aprire il dettaglio sulla foto selezionata, doppio per il Mi piace. Verificare conflitti con swipe, frecce e ritorno al feed.
-- [ ] Mostrare data locale, applicazione e piattaforma dichiarate, località disponibile e collegamenti agli altri allegati. Preservare i cursori originali. Visualizzare `mediaExif` della sola foto selezionata senza duplicare marche o unità. Nessuna estrazione GPS o modifica degli upload.
-- [ ] Mostrare un solo livello di `postQuotedPost` pubblico o non in elenco con consenso indipendente. Ignorare riferimenti malformati e autocitazioni. Aprire l'originale su richiesta. I media citati non rendono fotografico il post esterno.
-- [ ] Verificare Markdown per blocchi, liste, citazioni, codice e testo simile a HTML. Nell'anteprima solo hashtag e menzioni sono azioni autonome. Nessun download implicito.
+- [x] Allineare il feed a iOS. Android usa prima `mediaPreviewUrl`, poi `mediaUrl` in dettaglio. iOS usa subito `mediaUrl` per le foto visibili. Il server può servire AVIF HDR anche a piena risoluzione. Mantenere separati poster video e copertine protette.
+- [x] Limitare download, memoria e decodifiche concorrenti. Su iOS il riferimento è 64 MiB su disco e ridimensionamento oltre 64 megapixel. Misurare il comportamento di Coil su Android economico, con originale troppo grande, preview distinta, rete lenta e rotazione. Evitare cicli di ripiego.
+- [x] Zoom temporaneo 1–6× e spostamento a due dita sulla stessa foto, rientro al rilascio, movimento ridotto e alternativa accessibile. Tocco singolo nel feed per aprire il dettaglio sulla foto selezionata, doppio per il Mi piace. Verificare conflitti con swipe, frecce e ritorno al feed.
+- [x] Mostrare data locale, applicazione e piattaforma dichiarate, località disponibile e collegamenti agli altri allegati. Preservare i cursori originali. Visualizzare `mediaExif` della sola foto selezionata senza duplicare marche o unità. Nessuna estrazione GPS o modifica degli upload.
+- [x] Mostrare un solo livello di `postQuotedPost` pubblico o non in elenco con consenso indipendente. Ignorare riferimenti malformati e autocitazioni. Aprire l'originale su richiesta. I media citati non rendono fotografico il post esterno.
+- [x] Verificare Markdown per blocchi, liste, citazioni, codice e testo simile a HTML. Nell'anteprima solo hashtag e menzioni sono azioni autonome. Nessun download implicito.
+
+Verificati 42 test unitari e 25 casi su emulatore tra esecuzioni, inclusi zoom, selezione, HDR, avvisi e EXIF. Il limite di 64 MiB è testato con una sorgente simulata. Resta la prova su un telefono economico e rete lenta.
 
 ## 4. Interazioni da tenere separate dalla creazione dei post
 

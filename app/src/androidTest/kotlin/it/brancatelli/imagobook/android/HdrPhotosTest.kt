@@ -109,7 +109,7 @@ class HdrPhotosTest {
         expectHdr(false)
     }
 
-    @Test fun onlyRevealedSelectedPreviewControlsHdr() {
+    @Test fun onlyRevealedSelectedOriginalControlsHdr() {
         posts.value = listOf(post.copy(gated = true, warning = "Avviso", attachments = listOf(photo, sdr)))
         feed()
         ui.waitUntil(5000) { photo.preview in requests }
@@ -123,13 +123,13 @@ class HdrPhotosTest {
         expectHdr(true)
         ui.onNodeWithContentDescription("Nascondi contenuto").performClick()
         expectHdr(false)
-        assertFalse(photo.url in requests)
+        assertTrue(photo.url in requests)
     }
 
     @Test fun visibleImagesShareWindowAndRestoreItAfterScrollingOrDisplayChange() {
         val jpeg = post.copy(id = "second", attachments = listOf(photo.copy(preview = null)))
         val rest = (1..10).map { post.copy(id = "row-$it", attachments = listOf(sdr)) }
-        posts.value = listOf(post, jpeg) + rest
+        posts.value = listOf(post.copy(attachments = listOf(photo.copy(url = photo.preview!!))), jpeg) + rest
         feed()
         ui.waitUntil(8000) { photo.url in requests && photo.preview in requests }
         expectHdr(true)

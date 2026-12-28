@@ -67,8 +67,7 @@ class WarningTest {
         if (Build.VERSION.SDK_INT >= 31) ui.waitUntil(5000) { photo.preview in requests }
         assertFalse(photo.url in requests)
         reveal()
-        ui.waitUntil(5000) { photo.preview in requests }
-        assertFalse(photo.url in requests)
+        ui.waitUntil(5000) { photo.url in requests }
         ui.onNodeWithContentDescription("Nascondi contenuto").performClick()
         reveal()
         ui.onNode(list).performScrollToIndex(8)

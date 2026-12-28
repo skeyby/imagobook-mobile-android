@@ -59,7 +59,7 @@ fun Browse(state: Screen, model: ImagoModel) {
         val compose = model.composer.state
         if (compose != null) ComposePost(compose, model.composer)
         else holder.SaveableStateProvider(state.key) {
-            Home(state, model, ::back)
+            ZoomHost { Home(state, model, ::back) }
         }
     }
 }
@@ -215,7 +215,7 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
             videos: FeedVideos = remember { FeedVideos() }, fullscreen: Boolean = false, onFullscreen: (Boolean) -> Unit = {}) {
     val reaction = model.reaction(post)
     val inDetail = detail != null
-    var consent by remember(post.id, post.gated, post.content, post.warning, post.attachments) { mutableStateOf(false) }
+    var consent by remember(post.id, post.gated, post.content, post.warning, post.attachments, post.quote, post.info) { mutableStateOf(false) }
     val covered = post.gated && if (detail != null) !detail.revealed else !consent || !visible
     fun reveal(show: Boolean) {
         if (inDetail) model.revealDetail(show) else consent = show
@@ -266,7 +266,7 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
     Column(Modifier.onSizeChanged { height = it.height }) {
         if (post.visuals.isNotEmpty()) MediaCarousel(
             post.visuals, pager, post.id, videos, active, fullscreen, onFullscreen, frame,
-            usePreviews = !inDetail, firstAspect = firstAspect, like = MediaLike(reaction) { model.react(post) },
+            open = if (inDetail) null else { id -> model.detail(post, id) }, firstAspect = firstAspect, like = MediaLike(reaction) { model.react(post) },
             cover = if (post.gated) ({ reveal(false) }) else null
         ) {
             val multiple = post.visuals.size > 1
@@ -321,6 +321,7 @@ internal fun PostRow(post: Post, visible: Boolean, active: Boolean, model: Imago
             }
         }
         if (inDetail) {
+            PostInformation(post, post.visuals.getOrNull(pager.currentPage), model)
             post.sharedBy?.takeUnless { it.deleted }?.let {
                 Text(stringResource(R.string.shared_by, it.name), Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.bodySmall)

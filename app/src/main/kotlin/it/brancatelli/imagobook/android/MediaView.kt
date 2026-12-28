@@ -33,8 +33,8 @@ import coil3.compose.AsyncImage
 internal class MediaLike(val reaction: Reaction, val toggle: () -> Unit)
 
 @Composable
-private fun Modifier.mediaGestures(like: MediaLike?, single: (() -> Unit)? = null): Modifier {
-    val controls = stringResource(R.string.controls)
+private fun Modifier.mediaGestures(like: MediaLike?, single: (() -> Unit)? = null, photo: Boolean = false): Modifier {
+    val controls = stringResource(if (photo) R.string.open_post else R.string.controls)
     if (like == null) return if (single == null) this else clickable(onClickLabel = controls, onClick = single)
     val reaction = like.reaction
     val action = stringResource(if (reaction.liked) R.string.unlike else R.string.like)
@@ -42,25 +42,25 @@ private fun Modifier.mediaGestures(like: MediaLike?, single: (() -> Unit)? = nul
     val currentSingle by rememberUpdatedState(single)
     val enabled = !reaction.busy && !reaction.mustRead
     return this.semantics {
-        if (enabled) customActions = listOf(CustomAccessibilityAction(action) { currentToggle(); true })
+        if (enabled && !photo) customActions = listOf(CustomAccessibilityAction(action) { currentToggle(); true })
         if (single != null) onClick(controls) { single(); true }
     }.pointerInput(enabled, single != null) {
         detectTapGestures(
             onTap = if (single != null) ({ currentSingle?.invoke() }) else null,
-            onDoubleTap = if (enabled) ({ currentToggle() }) else null
+            onDoubleTap = { if (enabled) currentToggle() }
         )
     }
 }
 
 @Composable
 internal fun Photo(media: Media, aspect: MutableFloatState, like: MediaLike?, selected: Boolean,
-                   usePreview: Boolean = false, play: (() -> Unit)? = null) {
+                   open: ((String) -> Unit)? = null, play: (() -> Unit)? = null) {
     // Only a revealed photo may fall back to the original. Never pass a video stream to Coil.
     val original = if (media.video) null else mediaUrl(media.url)
-    val preview = media.safePreview.takeIf { media.video || usePreview }
+    val preview = media.safePreview?.takeUnless { it == original }
     var attempt by remember { mutableIntStateOf(0) }
     var fallback by remember(attempt) { mutableStateOf(false) }
-    val url = if (fallback) original else preview ?: original
+    val url = if (fallback || media.video) preview else original
     var loaded by remember(attempt) { mutableStateOf(false) }
     var failed by remember(attempt) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().aspectRatio(aspect.floatValue).background(Color(0xff29292c)), contentAlignment = Alignment.Center) {
@@ -69,19 +69,26 @@ internal fun Photo(media: Media, aspect: MutableFloatState, like: MediaLike?, se
             failed || url == null -> MediaError { attempt++ }
             else -> key(attempt, url) {
                 var hdr by remember { mutableStateOf(false) }
+                var painter by remember { mutableStateOf<androidx.compose.ui.graphics.painter.Painter?>(null) }
                 val imageModifier = Modifier.matchParentSize()
                 val frame = if (selected && hdr) imageModifier.trackHdrPhoto() else imageModifier
                 AsyncImage(url, if (media.video) null else media.alt ?: stringResource(R.string.photo),
-                    if (loaded && !media.video) frame.mediaGestures(like) else frame,
+                    if (loaded && !media.video) {
+                        val tap = open?.let { action -> { action(media.id) } }
+                        val gestures = frame.mediaGestures(like, tap, photo = true)
+                        if (selected && painter != null) gestures.photoZoom(painter!!, like) else gestures
+                    } else frame,
                     contentScale = ContentScale.Fit,
                     onSuccess = { result ->
                         loaded = true
+                        painter = result.painter
                         val image = result.result.image
                         hdr = image.isHdrPhoto()
                         if ((!media.video || media.width == null || media.height == null) &&
                             image.width > 0 && image.height > 0) aspect.floatValue = image.width.toFloat() / image.height
-                    }, onError = {
-                        if (original != null && url != original) fallback = true else failed = true
+                    }, onError = { result ->
+                        if (!media.video && !fallback && preview != null &&
+                            result.result.throwable.isOversized()) fallback = true else failed = true
                     })
             }
         }

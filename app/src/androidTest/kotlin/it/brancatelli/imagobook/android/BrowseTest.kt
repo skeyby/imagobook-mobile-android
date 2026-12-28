@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -57,10 +58,13 @@ class BrowseTest {
     @Volatile private var uncertain = false
     @Volatile private var limited = false
 
+    @Volatile private var withInfo = false
     private fun entry(detail: Boolean) = """{"postId":"$post","postAuthor":$author,
+        ${if (withInfo) """"postGenerator":{"name":"ImagoBook","platform":"iOS"},"postPublishedAt":"2026-12-22T13:00:00Z",
+            "postAttributes":{"postLocation":{"locationName":"Helsinki","locationCountryName":"Finlandia"}},""" else ""}
         "postContent":"Un viaggio","postCW":$detail,"postCWText":"Avviso",
         "postAttachments":[
-            {"mediaId":"$person","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/a","mediaPreviewUrl":"https://example.org/preview/a","mediaAltText":"Fiume"},
+            {"mediaId":"$person","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/a","mediaPreviewUrl":"https://example.org/preview/a","mediaAltText":"Fiume","mediaExif":{"make":"Nikon","model":"Nikon Z 6","focalLength":"50","iso":"200","fNumber":"2.8","exposureTime":"1/250"}},
             {"mediaId":"$post","mediaMimeType":"image/jpeg","mediaUrl":"https://example.org/b","mediaAltText":"Ponte"}],
         "postMyInteractions":{"postLiked":${likes.get() > 0}}}"""
 
@@ -129,10 +133,10 @@ class BrowseTest {
         ui.waitUntil(8000) { ui.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    @Test fun feedsPreferPreviewsAndDetailLoadsOriginals() {
+    @Test fun feedsAndDetailsLoadOriginals() {
         waitFor(hasContentDescription("Fiume"))
-        ui.waitUntil(5000) { "https://example.org/preview/a" in images }
-        assertFalse("https://example.org/a" in images)
+        ui.waitUntil(5000) { "https://example.org/a" in images }
+        assertFalse("https://example.org/preview/a" in images)
         ui.onNodeWithText("Un viaggio").performClick()
         waitFor(hasText("Che bella luce!"))
         ui.waitUntil(5000) { "https://example.org/a" in images }
@@ -142,8 +146,36 @@ class BrowseTest {
         ui.onNodeWithText("Alex").performClick()
         waitFor(hasText("@alex@example.org"))
         waitFor(hasContentDescription("Fiume"))
-        ui.waitUntil(5000) { "https://example.org/preview/a" in images }
-        assertFalse("https://example.org/a" in images)
+        ui.waitUntil(5000) { "https://example.org/a" in images }
+        assertFalse("https://example.org/preview/a" in images)
+    }
+
+    @Test fun singleTapSelectsPhotoAndShowsOnlyItsExif() {
+        withInfo = true
+        val node = hasContentDescription("Fiume") and hasClickAction()
+        waitFor(node)
+        val photo = ui.onNode(node)
+        photo.performTouchInput {
+            down(0, centerLeft + androidx.compose.ui.geometry.Offset(200f, 0f))
+            down(1, centerRight - androidx.compose.ui.geometry.Offset(200f, 0f))
+            moveBy(1, androidx.compose.ui.geometry.Offset(80f, 0f))
+            up(1)
+            up(0)
+        }
+        ui.waitForIdle()
+        assertEquals(0, details.get())
+        val actions = photo.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        ui.runOnIdle { assertTrue(actions.single { it.label == "Ingrandisci foto" }.action()) }
+        ui.onNodeWithText("Chiudi").performClick()
+        photo.performTouchInput { click() }
+        waitFor(hasText("Helsinki", substring = true))
+        ui.onNodeWithText("50 mm · f/2.8 · 1/250 s · ISO 200").assertExists()
+        waitFor(hasText("Che bella luce!"))
+        snapshot("exif")
+        ui.onNodeWithContentDescription("Foto successiva").performClick()
+        waitFor(hasContentDescription("Foto 2 di 2"))
+        ui.onNodeWithText("Nikon Z 6").assertDoesNotExist()
+        assertEquals(0, likes.get())
     }
 
     @Test fun likesAndPagerSelectionAreSharedAcrossNavigation() {
@@ -186,7 +218,8 @@ class BrowseTest {
         waitFor(hasText("Verifica stato"))
         ui.onNodeWithText("HTTP 503", substring = true).assertExists()
         ui.onNodeWithContentDescription("Mi piace").assertDoesNotExist()
-        ui.onNode(first).assertDoesNotExist()
+        assertTrue(ui.onNodeWithContentDescription("Fiume").fetchSemanticsNode().config
+            .getOrNull(SemanticsActions.CustomActions).orEmpty().none { it.label == "Metti Mi piace" })
         ui.onNodeWithText("Verifica stato").performClick()
         waitFor(hasContentDescription("Mi piace"))
         assertEquals(1, likes.get())
@@ -335,8 +368,11 @@ class BrowseTest {
             }
         }
         checkHeight(lake, .8f)
-        lake.performScrollTo()
-        lake.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
+        val list = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        list.performScrollToIndex(2)
+        lake.assertIsDisplayed()
+        assertTrue(lake.fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+            .none { it.label == "Metti Mi piace" })
         lake.performTouchInput { doubleClick() }
         ui.onNode(control("Foto precedente")).assertIsNotEnabled()
         ui.onNode(control("Foto successiva")).performClick()
